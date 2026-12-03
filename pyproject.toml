@@ -116,7 +116,8 @@ hypothesis = ">=6.170.17,<7"
 mypy = ">=1.8,<3.0"
 
 # Linting & Formatting
-ruff = ">=0.17.6"
+# Capped below the next minor: Ruff changes rule behaviour in minor releases.
+ruff = ">=0.17.6,<0.18"
 
 # Pre-commit Hooks
 pre-commit = ">=3.6,<5.0"
