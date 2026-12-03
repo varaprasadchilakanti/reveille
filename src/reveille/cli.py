@@ -1766,7 +1766,7 @@ def validate(
         ),
     ] = False,
 ) -> None:
-    """Validate that the target path is a readable Git repository with at least one commit."""
+    """Check that the path is a readable Git repository whose current branch has a commit."""
     from reveille.adapters.git_reader import GitReader
 
     _configure_logging(verbose)
@@ -1779,8 +1779,9 @@ def validate(
 
     try:
         reader.read_commits(branch=None, since=None, until=None, exclude_authors=[])
-    except EmptyRepositoryError:
-        _err(f"Error: repository at '{resolved}' contains no commits.")
+    except EmptyRepositoryError as exc:
+        # The reader says whether other branches have commits, as `generate` shows.
+        _err(f"Error: {exc}")
         raise typer.Exit(code=ExitCode.NEGATIVE) from None
     except ReveilleError as exc:
         _err(f"Error: {exc}")

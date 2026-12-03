@@ -15,6 +15,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `validate` on a new orphan branch said the repository "contains no commits" while other
+  branches had some. It still exits 1, as `generate` does there, and now names a branch that has
+  commits.
 - A command Reveille suggests, such as `Next: reveille brief --from <tag>` or the `--branch` and
   `--output` suggestions in an error, named something else when its word held a character text output shows
   as an escape (a control, U+2028, a direction mark, a tag character): inside plain quotes a shell

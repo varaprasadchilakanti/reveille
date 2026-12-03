@@ -426,8 +426,9 @@ The rules are stated in every format ([ADR 0026](adr/0026-many-repositories-one-
 reveille validate --repo /path/to/repository
 ```
 
-Exits 0 if the path is a readable Git repository with at least one commit, 1 if it has none, 2 if
-it cannot be read. Options: `--repo` and `--verbose`. It takes no date options.
+Exits 0 if the path is a readable Git repository whose current branch has at least one commit, 1
+if it has none (the message names a branch that has, if one does), 2 if it cannot be read.
+Options: `--repo` and `--verbose`. It takes no date options.
 
 ### Co-authors
 
