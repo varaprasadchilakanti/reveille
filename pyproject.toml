@@ -110,13 +110,13 @@ pytest = ">=8,<10"
 pytest-cov = ">=5,<8"
 pytest-xdist = "^3.5.0"
 pytest-timeout = "^2.3.0"
-hypothesis = ">=6.170,<7"
+hypothesis = ">=6.170.17,<7"
 
 # Type Checking
 mypy = ">=1.8,<3.0"
 
 # Linting & Formatting
-ruff = ">=0.17.5"
+ruff = ">=0.17.6"
 
 # Pre-commit Hooks
 pre-commit = ">=3.6,<5.0"
