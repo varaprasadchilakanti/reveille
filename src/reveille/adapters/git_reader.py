@@ -482,6 +482,55 @@ def _utc(seconds: int) -> datetime.datetime:
     return _EPOCH + datetime.timedelta(seconds=seconds)
 
 
+def _utc_or_none(stamp: str) -> datetime.datetime | None:
+    """Return a Git commit time in UTC, or None if no date holds it.
+
+    A commit object can carry a time past the year 9999. Git prints a negative
+    one as a huge unsigned value in `for-each-ref`, and as nothing in `%ct`.
+    `_utc` adds to a fixed date, so it raises no `OSError`, unlike `fromtimestamp`.
+    """
+    try:
+        return _utc(int(stamp))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _record_area_changes(
+    tokens: Sequence[bytes],
+    header_re: re.Pattern[bytes],
+    when: datetime.date | None,
+    remaining: set[str],
+    found: dict[str, datetime.date | None],
+) -> datetime.date | None:
+    """Answer each remaining area from a run of `log -z --name-only` tokens.
+
+    Args:
+        tokens: Commit headers and the paths each commit changed, newest first.
+        header_re: Matches a header; group 1 is the commit time, empty if Git
+            printed none.
+        when: The date in force for the paths before this run's first header,
+            from the previous run; None if that commit is undatable.
+        remaining: Areas not yet answered; each answered one is removed.
+        found: Each answered area and its date.
+
+    Returns:
+        The date in force at the end of this run.
+    """
+    for token in tokens:
+        header = header_re.fullmatch(token)
+        if header is not None:
+            stamp = _utc_or_none(header.group(1).decode())
+            when = None if stamp is None else stamp.date()
+        elif when is not None:  # an undatable commit is skipped, as the history read skips it
+            path = token.lstrip(b"\n").decode("utf-8", "replace")
+            # A path's areas are its `/`-ended prefixes and itself: looked up,
+            # not compared with every area.
+            for area in _directory_prefixes(path) & remaining:
+                found[area] = when
+                remaining.discard(area)
+    return when
+
+
 def _is_directory(path: Path) -> bool:
     """Return whether `path` is a directory, not following a link at its end."""
     try:
@@ -1860,7 +1909,7 @@ class GitReader:
             worktrees=tuple(self._worktrees()),
             branches=len(tips),
             branches_merged=self._merged_branch_count(status.head),
-            branches_quiet=quiet_branches(list(tips.values()), head_time),
+            branches_quiet=quiet_branches([t for t in tips.values() if t is not None], head_time),
             latest_tag=tag,
             commits_since_tag=since_tag,
             last_commit=head_time.date() if head_time else None,
@@ -1914,7 +1963,7 @@ class GitReader:
             out = str(self._git().log("-1", "--format=%ct", "--end-of-options", sha, "--")).strip()
         except GitCommandError:
             return None
-        return _utc(int(out)) if out.isdigit() else None
+        return _utc_or_none(out) if out.isdigit() else None
 
     def _operation_in_progress(self) -> str | None:
         """Name the operation Git has stopped in, from its own files, or None."""
@@ -1985,17 +2034,17 @@ class GitReader:
         dot_git = git_dir / recorded  # relative to it, from --relative-paths
         return os.path.normpath(dot_git.parent)
 
-    def _branch_tips(self) -> dict[str, datetime.datetime]:
-        """Map each local branch to its last commit time (UTC)."""
+    def _branch_tips(self) -> dict[str, datetime.datetime | None]:
+        """Map each local branch to its last commit time (UTC), None if undatable."""
         out = str(
             self._git().for_each_ref("--format=%(committerdate:unix)%00%(refname)", "refs/heads")
         )
-        tips: dict[str, datetime.datetime] = {}
+        tips: dict[str, datetime.datetime | None] = {}
         # A ref name holds no line feed but may hold U+2028 or U+0085.
         for line in out.split("\n"):
             stamp, _, ref = line.partition("\0")
             if stamp.isdigit():
-                tips[ref] = _utc(int(stamp))
+                tips[ref] = _utc_or_none(stamp)
         return tips
 
     def _merged_branch_count(self, head: str | None) -> int:
@@ -2205,7 +2254,7 @@ class GitReader:
         # A path may hold any byte but NUL, so each header carries a fresh random
         # value no path written before this read can spell.
         marker = secrets.token_hex(16)
-        header_re = re.compile(rb"\x01" + marker.encode() + rb"[0-9a-f]{40} ([0-9]+)")
+        header_re = re.compile(rb"\x01" + marker.encode() + rb"[0-9a-f]{40} ([0-9]*)")
         args = ["--no-merges", "--no-renames", "--name-only", "-z", f"--format=%x01{marker}%H %ct"]
         if before_commit is not None:
             args += ["--end-of-options", before_commit]
@@ -2226,18 +2275,7 @@ class GitReader:
             for chunk in iter(lambda: process.stdout.read(1 << 16), b""):
                 silence.heard()
                 *tokens, pending = (pending + chunk).split(b"\0")
-                for token in tokens:
-                    header = header_re.fullmatch(token)
-                    if header is not None:
-                        stamp = int(header.group(1))
-                        when = _utc(stamp).date()
-                        continue
-                    path = token.lstrip(b"\n").decode("utf-8", "replace")
-                    # A path's areas are its `/`-ended prefixes and itself: looked
-                    # up, not compared with every area.
-                    for area in _directory_prefixes(path) & remaining:
-                        found[area] = when
-                        remaining.discard(area)
+                when = _record_area_changes(tokens, header_re, when, remaining, found)
                 if not remaining:
                     break
         finally:

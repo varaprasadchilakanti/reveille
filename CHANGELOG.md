@@ -15,6 +15,12 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `state` stopped with "This is a defect in Reveille" when a branch's last commit carried a time
+  after the year 9999 or before 1970, and `brief --from` did when a commit it reads carried one
+  after 9999. A commit before 1970 in that read took the date of the commit after it instead.
+  `state` now counts such a branch and does not call it quiet; `brief` skips the commit, as
+  `generate` does, but says nothing of it. When the current commit is the one, `state` shows no
+  last commit date and calls no branch quiet.
 - On Windows with Python 3.11 or 3.12, writing over an existing report, or `init --force`, failed
   with a `TypeError`.
 - On Windows, `generate -o -` as HTML stopped on every repository, and CSV and `who-changed` on a
