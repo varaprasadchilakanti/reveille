@@ -15,6 +15,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A line feed in a directory name was printed as is in error messages, warnings, `--verbose`
+  lines, and the lines naming a written file or a valid repository (`validate`, `generate`,
+  `init`), so the rest of the name read as a line of its own. It is now shown as `\x0a`. Two
+  configuration errors, an auto-discovered file that cannot be read and its output path outside
+  the repository, were two lines each and are now one, reworded to read as one.
 - `state` stopped with "This is a defect in Reveille" when a branch's last commit carried a time
   after the year 9999 or before 1970, and `brief --from` did when a commit it reads carried one
   after 9999. A commit before 1970 in that read took the date of the commit after it instead.

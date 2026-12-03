@@ -517,7 +517,9 @@ fails if a marked string appears in a field the list leaves out.
 A byte that is not UTF-8 in a path that `state`, `repos` or `who-changed` gives, or in a stderr
 message, is written as `\xNN` (`caf\xff.txt`), in JSON as in text, so the JSON holds no lone
 surrogate. A file can be named with those four characters too, so the text alone does not say which
-it was. An author name shows such a byte as U+FFFD.
+it was. An author name shows such a byte as U+FFFD. A line feed in a path is written `\x0a` in a
+stderr message, in a `--verbose` line and in the line naming a written file; in JSON it keeps the
+JSON escape.
 
 The `cannot` list states that Reveille does not measure productivity or contribution value, is not
 fit for performance review or hiring decisions, does not compute a bus factor, and does not

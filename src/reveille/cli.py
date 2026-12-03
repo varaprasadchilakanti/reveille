@@ -91,6 +91,16 @@ _TERMINAL_UNSAFE: dict[int, str] = {
 }
 
 
+def _sentence(text: str) -> str:
+    """Return `text` ending in a full stop, adding one only if it has none."""
+    return text if text.endswith(".") else f"{text}."
+
+
+def _one_line(text: str) -> str:
+    r"""Return `_printable(text)` with a line feed as `\x0a`, so a path cannot start a line."""
+    return _printable(text).replace("\n", "\\x0a")
+
+
 def _printable(text: str) -> str:
     """Return `text` with terminal control characters as hexadecimal escapes, not obeyed."""
     if any("\udc80" <= ch <= "\udcff" for ch in text):
@@ -108,7 +118,7 @@ _LEVELS = {"Error: ": "error", "Warning: ": "warning", "Note: ": "note"}
 
 
 def _err(message: str) -> None:
-    """Write one message to stderr, terminal control characters escaped.
+    r"""Write one message to stderr as one line, control characters and line feeds as `\xNN`.
 
     Under `--format json` it is one line, `{"level": "error" | "warning" | "note",
     "message": ...}`; "Configuration error: " is an error, other unprefixed text a note.
@@ -126,7 +136,7 @@ def _err(message: str) -> None:
                 level, text = name, message.removeprefix(prefix)
         typer.echo(json_text({"level": level, "message": text}), err=True)
         return
-    typer.echo(_printable(message), err=True)
+    typer.echo(_one_line(message), err=True)
 
 
 def _say(text: str, *, nl: bool = True, answer: bool = True) -> None:
@@ -272,10 +282,15 @@ class _EscapingFormatter(logging.Formatter):
     """
 
     def format(self, record: logging.LogRecord) -> str:
-        """Format the record, then escape it."""
+        r"""Format the record, then escape it; a line feed in its message is shown as `\x0a`."""
         if record.levelno >= logging.WARNING:
-            return _printable(f"{record.levelname.capitalize()}: {record.getMessage()}")
-        return _printable(super().format(record))
+            return _one_line(f"{record.levelname.capitalize()}: {record.getMessage()}")
+        # The message alone: a traceback `--verbose` adds keeps its lines.
+        one_line = logging.makeLogRecord(
+            {**record.__dict__, "msg": record.getMessage(), "args": None}
+        )
+        one_line.msg = one_line.msg.replace("\n", "\\x0a")
+        return _printable(super().format(one_line))
 
 
 class _StderrHandler(logging.StreamHandler):  # type: ignore[type-arg]
@@ -940,7 +955,7 @@ def _validate_output_path(
         if not inside:
             _err(
                 f"Error: the configuration file sets an output path that resolves "
-                f"outside the repository: '{resolved}'.\n"
+                f"outside the repository: '{resolved}'. "
                 "A reveille.toml is discovered automatically from the working "
                 "directory, so it may come from a repository you do not control. "
                 "Pass --output explicitly if you intended to write here.",
@@ -1118,7 +1133,7 @@ def _run_report(report_config: ReportConfig, *, to_stdout: bool, quiet: bool = F
         _say(text, nl=not text.endswith("\n"))
         return
     for path in written:
-        _say(_printable(f"Report written to: {path}"), answer=False)
+        _say(_one_line(f"Report written to: {path}"), answer=False)
 
 
 def _apply_area_flags(
@@ -1303,7 +1318,7 @@ def generate(
             if _auto_discovered:
                 _err(
                     f"Configuration error in the auto-discovered "
-                    f"{_CONVENTIONAL_CONFIG}.\nDetail: {_describe_config_error(exc)}\n"
+                    f"{_CONVENTIONAL_CONFIG}. Detail: {_sentence(_describe_config_error(exc))} "
                     f"Correct the file, or regenerate it with: "
                     f"reveille init --force",
                 )
@@ -1771,7 +1786,7 @@ def validate(
         _err(f"Error: {exc}")
         raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
 
-    _say(_printable(f"Repository at {resolved} is valid."), answer=False)
+    _say(_one_line(f"Repository at {resolved} is valid."), answer=False)
 
 
 @app.command()
@@ -1837,7 +1852,7 @@ def init(
         if mailmap:
             refuse_unreplaceable(cwd / ".mailmap", force=force)  # first: a refusal writes neither
         written_path = write_init_config(output, force=force)
-        _say(f"Configuration file written to: {written_path}", answer=False)
+        _say(_one_line(f"Configuration file written to: {written_path}"), answer=False)
     except ReveilleError as exc:
         _err(f"Error: {exc}")
         raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
@@ -1849,7 +1864,7 @@ def init(
             _err(f"Error: {exc}")
             raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
         if mailmap_result is not None:
-            _say(f".mailmap template written to: {mailmap_result}", answer=False)
+            _say(_one_line(f".mailmap template written to: {mailmap_result}"), answer=False)
         else:
             _say(".mailmap already exists; skipped.", answer=False)
 
