@@ -130,6 +130,10 @@ before 0.8.0 predate the convention and are left as they were released.
   was not a Reveille report, committed or not. It now exits 2 and names the file; `--output` with
   its absolute path replaces it. A JSON report from 0.7.0, and a report whose title runs past
   4,096 bytes, are now taken for reports, here and where a configuration file sets the path.
+- In text output, an author name, path, tag, area or file type holding `, ` read as several items,
+  and one holding ` and ` or `. `, or the text `and 3 more`, as the end of the list: authors
+  `Alice` and `Bob, Carol, Dave` read as four. Such an item is now shown quoted, as is one holding
+  `; `, ending in a full stop or opening with a quote mark (`'J. R. Smith'`).
 - A directory holding `objects` and `refs`, with a named pipe or a device at `HEAD`, made every
   command that opens a repository wait until Git was stopped: Git opens that `HEAD` to decide
   whether the directory is a repository. It is now refused before Git runs, as the same file in a

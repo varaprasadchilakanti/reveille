@@ -103,6 +103,12 @@ their own options. `reveille help [<command>]` prints the same text as `--help`.
 `--help` (`-h`) works on every command. `reveille --version` (or `-v`) prints the version. It is a
 flag, not a command: `reveille version` exits 2.
 
+In text output, an item of a list (a name or address, path, tag, area or file type) that holds
+`,`, ` and `, `. ` or `; `, opens with `and ` or a quote mark, or ends in a full stop is shown quoted,
+as Python writes a string (`'Bob, Carol'`, `'J. R. Smith'`), so it cannot read as two items or
+as the end of the list; an empty one is shown as `""`. JSON, CSV, and the Markdown of `brief`,
+`state` and `summary` show it as it is.
+
 ### Output path
 
 The parent directory must exist. Refused (exit 2): a path inside a Git directory (this
