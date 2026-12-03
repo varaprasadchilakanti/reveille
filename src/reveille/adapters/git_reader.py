@@ -1629,6 +1629,7 @@ class GitReader:
                 "log.follow=false",
                 "log.showSignature=false",
                 "core.fsmonitor=false",
+                # A second layer: `status --porcelain=v2` prints no submodule summary.
                 "status.submoduleSummary=false",
                 "log.showRoot=true",
                 "diff.renames=true",
@@ -1642,7 +1643,9 @@ class GitReader:
                 # the numstat and name-status blocks at. Quoted, neither reaches the parser.
                 "core.quotePath=true",
                 # Reveille reads `.mailmap` itself; Git would open whatever file the
-                # repository names, and block on a FIFO.
+                # repository names, and block on a FIFO. log.mailmap=false covers the
+                # formats used here (%an, %ae); %aN, %aE and `:mailmap` placeholders ignore
+                # it and read the file and blob below, so those are cleared as well.
                 "log.mailmap=false",
                 "mailmap.file=",
                 "mailmap.blob=",
