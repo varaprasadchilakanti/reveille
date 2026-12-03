@@ -120,6 +120,11 @@ before 0.8.0 predate the convention and are left as they were released.
 - In `generate --format csv` and `repos --format csv`, a cell from repository text that starts
   with a line feed, or with the full-width form of `=`, `+`, `-` or `@`, was written as is (0.8.0
   to 0.10.x are affected). It now gets a leading apostrophe, as `=` already did.
+- `generate` with no `--output`, or with `--output reveille-report.html`, replaced a file of that
+  name, or `reveille-report.json` or `.csv` with `--format`, at the top of the working tree that
+  was not a Reveille report, committed or not. It now exits 2 and names the file; `--output` with
+  its absolute path replaces it. A JSON report from 0.7.0, and a report whose title runs past
+  4,096 bytes, are now taken for reports, here and where a configuration file sets the path.
 - A directory holding `objects` and `refs`, with a named pipe or a device at `HEAD`, made every
   command that opens a repository wait until Git was stopped: Git opens that `HEAD` to decide
   whether the directory is a repository. It is now refused before Git runs, as the same file in a

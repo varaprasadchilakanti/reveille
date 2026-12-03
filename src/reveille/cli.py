@@ -42,7 +42,7 @@ from reveille.exceptions import (
     ReveilleError,
 )
 from reveille.git_directory import holds_a_git_directory, is_a_linked_worktree
-from reveille.undecoded import json_text, quoted
+from reveille.undecoded import json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
 
@@ -793,12 +793,18 @@ def _refuse_what_is_not_a_file(output: Path, example: str) -> None:
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
-#: How each Reveille report begins, including those older versions wrote.
+#: How each Reveille report begins, and a text near its start: (start, marker) pairs,
+#: including those older versions wrote (0.7.0 JSON had no schema version).
 _REPORT_STARTS = {
-    "html": ("<!DOCTYPE html>", "Reveille Report</title>"),
-    "json": ('{\n  "schema_version"', '"schema_version"'),
-    "csv": ("rank,name,email,", "rank,name,email,"),
+    "html": (("<!DOCTYPE html>", "Reveille Report</title>"),),
+    "json": (
+        ('{\n  "schema_version"', '"schema_version"'),
+        ('{\n  "metadata": {', '"unique_contributors"'),
+    ),
+    "csv": (("rank,name,email,", "rank,name,email,"),),
 }
+#: Enough of a report for its marker, which follows the title `--title` sets.
+_REPORT_HEAD_BYTES = 1 << 20
 
 
 def _written_by_reveille(path: Path, output_format: str) -> bool:
@@ -810,13 +816,16 @@ def _written_by_reveille(path: Path, output_format: str) -> bool:
     try:
         descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(descriptor, "rb") as handle:
-            head = handle.read(4096).decode("utf-8", errors="replace").lstrip("\ufeff")
+            head = handle.read(_REPORT_HEAD_BYTES)
+            head_text = head.decode("utf-8", errors="replace").lstrip("\ufeff")
     except FileNotFoundError:
         return True
     except OSError:
         return False
-    start, marker = _REPORT_STARTS[output_format]
-    return head.startswith(start) and marker in head
+    return any(
+        head_text.startswith(start) and marker in head_text
+        for start, marker in _REPORT_STARTS[output_format]
+    )
 
 
 def _refuse_what_a_config_cannot_replace(output: Path, output_format: str) -> None:
@@ -843,6 +852,39 @@ def _refuse_what_a_config_cannot_replace(output: Path, output_format: str) -> No
             "replace it."
         )
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
+
+
+def _refuse_what_the_default_cannot_replace(
+    output: Path, output_format: str, *, default: bool
+) -> None:
+    """Refuse the default path when a file there is not a Reveille report.
+
+    A repository can hold its own `reveille-report.html`, committed or not; a run
+    that names no path must not replace it.
+
+    Args:
+        output: The path in effect.
+        output_format: The format to be written, which names the file replaced.
+        default: Whether `output` is the default, not a path `--output` or a
+            configuration file chose.
+
+    Raises:
+        typer.Exit: ExitCode.CANNOT_RUN if the path is refused.
+    """
+    written = output if output_format == "html" else output.with_suffix(f".{output_format}")
+    if not default or _written_by_reveille(written, output_format):
+        return
+    message = f"Error: '{written}' exists and is not a Reveille report, so the default path does"
+    if written.is_symlink():
+        # `--output` refuses a link; its target is not the file named here.
+        _err(f"{message} not replace it. It is a symbolic link; pass --output with another path.")
+    else:
+        # Absolute, not resolved: the path as the user reached it.
+        _err(
+            f"{message} not replace it. Pass --output with another path, or with "
+            f"{shell_word(str(written.absolute()))} to replace it."
+        )
+    raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
 def _in_a_git_directory(path: Path) -> bool:
@@ -1317,6 +1359,11 @@ def generate(
         if _output_path_refused(check):
             _refuse_a_repository_that_cannot_be_read(merged["repo_path"])
         check()
+        _refuse_what_the_default_cannot_replace(
+            Path(merged["output_path"]),
+            str(merged.get("output_format", "html")),
+            default=output == Path("reveille-report.html") and "output_path" not in config_kwargs,
+        )
 
     try:
         report_config = ReportConfig(**merged)

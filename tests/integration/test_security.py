@@ -752,7 +752,10 @@ class TestSecondPassFindings:
         name = {"html": "reveille-report.html", "json": "r.json", "csv": "r.csv"}[fmt]
         os.link(head, repo / name)
 
-        result = _run_console_script(["generate", "--format", fmt, "--output", name], cwd=repo)
+        # In full: the default name alone does not replace a file that is not a report.
+        result = _run_console_script(
+            ["generate", "--format", fmt, "--output", str(repo / name)], cwd=repo
+        )
 
         assert result.returncode == 0, result.stderr
         assert head.read_bytes() == head_before

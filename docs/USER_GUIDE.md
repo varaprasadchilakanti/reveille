@@ -114,7 +114,10 @@ in between is not written into (not on Windows). Stopped with SIGTERM or SIGHUP,
 removes its temporary file and exits 143 or 129.
 
 The default path is inside the working tree, untracked, so `git add -A` would commit it; add it to
-`.gitignore` or choose another path. On POSIX systems a new report is readable and writable by its
+`.gitignore` or choose another path. A file already at the default path that is not a Reveille
+report, committed or not, is not replaced: the command exits 2 and names it, and `--output` with
+its absolute path replaces it. With `--format json` or `csv` the file checked is
+`reveille-report.json` or `.csv`. `--output reveille-report.html` is read as the default. On POSIX systems a new report is readable and writable by its
 owner only (mode 600, tested on Linux), because it names people; a report written over an existing
 file keeps that file's permissions. A path outside the repository given with `--output` is written,
 with a warning on stderr; the same path in `reveille.toml` is refused, because a configuration file
