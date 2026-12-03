@@ -78,3 +78,5 @@ def test_an_interrupt_while_git_runs_exits_promptly(tmp_path: Path) -> None:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(child.pid, signal.SIGKILL)
         child.wait()
+        if child.stderr is not None:
+            child.stderr.close()

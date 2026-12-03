@@ -92,6 +92,7 @@ def test_a_reader_that_stops_early_is_not_a_negative_answer(repo: Path) -> None:
     assert child.stdout.read(1), "positive control: the report started"
     child.stdout.close()
     error = child.stderr.read().decode()
+    child.stderr.close()
     child.wait(timeout=60)
 
     assert child.returncode == 0, error
@@ -167,6 +168,7 @@ def test_help_to_a_reader_that_stopped_is_not_a_negative_answer(args: list[str])
     assert child.stdout is not None and child.stderr is not None
     child.stdout.close()  # before the interpreter has started, so every write fails
     error = child.stderr.read().decode()
+    child.stderr.close()
     child.wait(timeout=60)
 
     assert child.returncode == _help_code(args), error
