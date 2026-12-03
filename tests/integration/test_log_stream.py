@@ -83,6 +83,15 @@ def _python(code: str) -> Any:
     return handle
 
 
+def _finish(handle: Any) -> None:
+    """Stop a child started for a test, and close its pipes."""
+    handle.proc.kill()
+    handle.proc.wait()
+    for pipe in (handle.proc.stdin, handle.proc.stdout, handle.proc.stderr):
+        if pipe is not None:
+            pipe.close()
+
+
 def test_warnings_that_fill_the_error_pipe_do_not_stop_the_read() -> None:
     """Git writes warnings to stderr; unread, a full pipe would stop it for ever."""
     handle = _python(
@@ -133,7 +142,7 @@ def test_a_failure_before_the_log_is_taken_stops_git(
 
     def endless(process: Any, **kwargs: Any) -> _LogStream:
         # A log this small is written at once; stand in one that is not.
-        process.proc.kill()
+        _finish(process)
         writers.append(_python("import sys\nwhile True: sys.stdout.write('\\x1er' * 1000)"))
         return real(writers[-1], **kwargs)
 
@@ -145,7 +154,7 @@ def test_a_failure_before_the_log_is_taken_stops_git(
         reader.read_commits(None, None, None, [])
     stopped = len(writers) == 2 and all(w.proc.poll() is not None for w in writers)
     for writer in writers:
-        writer.proc.kill()
+        _finish(writer)
 
     assert stopped, "Git was left running after the read failed"
 
@@ -214,7 +223,8 @@ def test_a_read_that_fails_part_way_is_an_error_not_a_shorter_history(
 def test_a_reader_that_fails_stops_git_rather_than_waiting_for_ever() -> None:
     """Unread, Git blocks on a full pipe, and the wait for it would never end."""
     handle = _python("import sys\nwhile True: sys.stdout.write('\\x1er' * 1000)")
-    handle.proc.stdout = _FailsAfterOneRead(handle.proc.stdout, RuntimeError("unexpected"))
+    pipe = handle.proc.stdout
+    handle.proc.stdout = _FailsAfterOneRead(pipe, RuntimeError("unexpected"))
     stream = _LogStream(handle)
     raised: list[BaseException] = []
 
@@ -228,7 +238,8 @@ def test_a_reader_that_fails_stops_git_rather_than_waiting_for_ever() -> None:
     reader.start()
     reader.join(timeout=20)
     stopped = handle.proc.poll() is not None
-    handle.proc.kill()
+    handle.proc.stdout = pipe
+    _finish(handle)
 
     assert stopped, "Git was left writing to a pipe nobody reads"
     assert raised, "the failure was lost with the thread"
@@ -251,7 +262,7 @@ def test_the_main_log_is_stopped_when_the_second_cannot_start(
     real = git_reader._LogStream
 
     def second_fails(process: Any, **kwargs: Any) -> _LogStream:
-        process.proc.kill()
+        _finish(process)
         if writers:
             raise RuntimeError("can't start new thread")
         writers.append(_python("import sys\nwhile True: sys.stdout.write('\\x1er' * 1000)"))
@@ -262,7 +273,7 @@ def test_the_main_log_is_stopped_when_the_second_cannot_start(
     with pytest.raises(RuntimeError):
         GitReader(path).read_commits(None, None, None, [])
     stopped = writers[0].proc.poll() is not None
-    writers[0].proc.kill()
+    _finish(writers[0])
 
     assert stopped, "the main log was left running"
 
@@ -285,6 +296,7 @@ def test_git_is_stopped_when_a_reader_cannot_start(monkeypatch: pytest.MonkeyPat
     monkeypatch.undo()
     handle.proc.wait(timeout=20)  # killed, so it ends; left running, this times out
     started[0].join(timeout=20)
+    _finish(handle)
 
 
 def test_git_writes_its_log_in_blocks(tmp_path: Path) -> None:

@@ -93,6 +93,8 @@ def test_the_git_child_is_gone_when_reveille_exits(blocked: Path, name: str, cod
     finally:
         reveille.kill()
         reveille.wait()
+        if reveille.stderr is not None:
+            reveille.stderr.close()
         for pid in git:
             if _alive(pid):
                 os.kill(pid, signal.SIGKILL)

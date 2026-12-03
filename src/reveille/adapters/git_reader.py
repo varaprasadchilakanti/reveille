@@ -2945,11 +2945,23 @@ class _LogStream:
         return [safe_decode(record) for record in self.raw_records()]
 
     def close(self) -> None:
-        """Stop Git if it is still running, and wait for the readers."""
+        """Stop Git if it is still running, wait for the readers, and close the pipes.
+
+        GitPython closes only standard input when its handle is released, so the
+        output pipes are closed here, once the readers have finished with them.
+        """
         self._stop()
         self._process.proc.wait()
         for thread in self._threads:
             thread.join()
+        for pipe in (
+            self._process.proc.stdin,
+            self._process.proc.stdout,
+            self._process.proc.stderr,
+        ):
+            if pipe is not None:
+                with contextlib.suppress(OSError):
+                    pipe.close()
 
 
 def _well_formed_shas(

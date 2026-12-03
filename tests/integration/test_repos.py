@@ -495,6 +495,7 @@ def test_rows_a_reader_stops_early_on_still_exit_2(tmp_path: Path) -> None:
     assert child.stdout is not None and child.stderr is not None
     child.stdout.close()
     error = child.stderr.read().decode()
+    child.stderr.close()
     child.wait(timeout=120)
 
     assert child.returncode == ExitCode.CANNOT_RUN, error

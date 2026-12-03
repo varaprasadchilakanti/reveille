@@ -115,7 +115,8 @@ class TestCoAuthorsAreAFact:
 
     def test_csv_carries_the_column(self, repo: Path, tmp_path: Path) -> None:
         config = ReportConfig(repo_path=repo, output_path=tmp_path / "r.html", output_format="csv")
-        rows = list(csv.DictReader(generate_report(config)[0].open(encoding="utf-8-sig")))
+        with generate_report(config)[0].open(encoding="utf-8-sig") as report:
+            rows = list(csv.DictReader(report))
 
         assert {r["email"]: r["co_authored_commits"] for r in rows} == {
             "v@e.test": "1",

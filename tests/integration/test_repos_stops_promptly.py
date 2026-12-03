@@ -92,6 +92,8 @@ def test_the_run_ends_without_waiting_for_the_reads(workspace: Path, name: str, 
     finally:
         reveille.kill()
         reveille.wait()
+        if reveille.stderr is not None:
+            reveille.stderr.close()
         for pid in slow:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)

@@ -35,8 +35,11 @@ classifiers = [
     # PEP 639 deprecates licence classifiers in favour of a `License-Expression`
     # SPDX field, and Poetry now warns about this classifier. Moving to the
     # field means moving all of `[tool.poetry]` to the PEP 621 `[project]`
-    # table, which is a separate packaging change. Dropping the classifier
-    # without adding the expression would leave no structured licence metadata.
+    # table, which waits for a change of build tool: `make sbom` runs
+    # `cyclonedx-py poetry`, which reads the dependency graph from
+    # `[tool.poetry]`. The other `poetry check` warnings ("use [project.*]")
+    # have the same cause. Dropping the classifier without adding the
+    # expression would leave no structured licence metadata.
     # The SPDX identifier is `Apache-2.0`.
     "License :: OSI Approved :: Apache Software License",
     "Natural Language :: English",
@@ -116,7 +119,8 @@ hypothesis = ">=6.170.17,<7"
 mypy = ">=1.8,<3.0"
 
 # Linting & Formatting
-ruff = ">=0.17.6"
+# Capped below the next minor: Ruff changes rule behaviour in minor releases.
+ruff = ">=0.17.6,<0.18"
 
 # Pre-commit Hooks
 pre-commit = ">=3.6,<5.0"
@@ -224,16 +228,9 @@ section-order = [
 
 [tool.mypy]
 python_version = "3.11"
+# `strict` turns on the other checks; mypy 2.x no longer includes this one in it.
 strict = true
-warn_return_any = true
 warn_unused_configs = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
-no_implicit_optional = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-warn_no_return = true
 follow_imports = "normal"
 ignore_missing_imports = false
 
@@ -268,8 +265,11 @@ filterwarnings = [
     "error",
     "ignore::DeprecationWarning",
     "ignore::PendingDeprecationWarning",
-    "ignore::ResourceWarning",
     "ignore::coverage.exceptions.CoverageWarning",
+    # Later entries win: a deprecated call made from Reveille's own code fails
+    # the run, while the libraries' own deprecations stay quiet.
+    "error::DeprecationWarning:reveille(\\..*)?\\Z",
+    "error::PendingDeprecationWarning:reveille(\\..*)?\\Z",
 ]
 
 
@@ -283,7 +283,6 @@ branch = true
 parallel = true
 data_file = ".coverage"
 omit = [
-    "*/tests/*",
     "*/__init__.py",
 ]
 
