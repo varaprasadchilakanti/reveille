@@ -770,6 +770,8 @@ class GitReader:
         # also refused below. Replace refs and grafts are ignored (ADR 0018). No
         # optional locks: a plain `git status` rewrites the index (ADR 0024).
         # GIT_ALLOW_PROTOCOL set empty allows no transport, and config cannot widen it.
+        # `_TimedGit.execute` also sets the first two on every call, including the
+        # checks before a repository is opened; both stay here as a second layer.
         self._repo.git.update_environment(
             GIT_ALLOW_PROTOCOL="",
             GIT_NO_LAZY_FETCH="1",
@@ -3048,6 +3050,9 @@ STATUS_TIMEOUT_SECONDS = 120
 #: no list of such files is complete; this bounds the wait whatever the file.
 GIT_TIMEOUT_SECONDS = 300
 
+#: In every Git child's environment: no transport, and no lazy fetch of a missing object.
+_NO_TRANSPORT = {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"}
+
 
 def _timed_out(command: object) -> RepositoryError:
     """The error for a Git command stopped at its deadline."""
@@ -3092,6 +3097,8 @@ class _TimedGit(Git):
         """
         if _STOPPING.is_set():
             raise RepositoryError("Reveille is stopping, so Git was not run.")
+        # Set last, so no caller's environment can widen them.
+        kwargs["env"] = {**(kwargs.get("env") or {}), **_NO_TRANSPORT}
         running = set(threading.enumerate())
         try:
             return self._execute_timed(*args, **kwargs)
