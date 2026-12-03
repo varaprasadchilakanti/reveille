@@ -15,6 +15,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A command Reveille suggests, such as `Next: reveille brief --from <tag>` or the `--branch` and
+  `--output` suggestions in an error, named something else when its word held a character text output shows
+  as an escape (a control, U+2028, a direction mark, a tag character): inside plain quotes a shell
+  kept the six characters `\u2028`. Such a word is now quoted `$'...'`, which bash reads as the
+  character; dash does not.
 - A line feed in a directory name was printed as is in error messages, warnings, `--verbose`
   lines, and the lines naming a written file or a valid repository (`validate`, `generate`,
   `init`), so the rest of the name read as a line of its own. It is now shown as `\x0a`. Two

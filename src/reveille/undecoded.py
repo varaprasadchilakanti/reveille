@@ -57,20 +57,46 @@ def json_text(document: Any, **options: Any) -> str:
     return json.dumps(as_escapes(document), **options) if "\\ud" in text else text
 
 
+#: The code points text output shows as an escape: controls but tab, the direction
+#: marks and the characters that show as nothing. The CLI's and the renderer's
+#: tables hold the same set; a unit test keeps them equal.
+SHOWN_ESCAPED = frozenset(
+    (
+        *range(0x09),
+        *range(0x0A, 0x20),
+        *range(0x7F, 0xA0),
+        0x061C,
+        0x200B,
+        0x200E,
+        0x200F,
+        0x2028,
+        0x2029,
+        *range(0x202A, 0x202F),
+        *range(0x2060, 0x2065),
+        *range(0x2066, 0x206A),
+        0xFEFF,
+        *range(0xE0000, 0xE0080),
+    )
+)
+
+
 def shell_word(text: str) -> str:
     r"""Quote `text` as one shell word, so a suggested command runs as shown.
 
-    A byte that is not UTF-8 is written `\xNN` on output, which a shell would
-    take literally, so such a word is quoted `$'...'`, where `\xNN` is that
-    byte again. bash reads that form; dash 0.5.12 does not.
+    A byte that is not UTF-8 is written `\xNN` on output, and a character in
+    `SHOWN_ESCAPED` (a control, a direction mark, U+2028, a tag character) as an
+    escape in text output; a shell would take either literally, so such a word
+    is quoted `$'...'`, where `\xNN` is that byte, or the character's UTF-8
+    bytes, again. bash reads that form; dash 0.5.12 does not.
 
     Args:
         text: A path or name, as decoded from Git or the file system.
 
     Returns:
-        The word, quoted as `shlex.quote` does when it holds no such byte.
+        The word, quoted as `shlex.quote` does when it holds no such byte or
+        character.
     """
-    if not _UNDECODED.search(text):
+    if not _UNDECODED.search(text) and not any(ord(c) in SHOWN_ESCAPED for c in text):
         return shlex.quote(text)
     escaped = []
     for character in text:
@@ -81,6 +107,9 @@ def shell_word(text: str) -> str:
             escaped.append("\\" + character)
         elif code < 0x20 or code == 0x7F:
             escaped.append(f"\\x{code:02x}")
+        elif code in SHOWN_ESCAPED:
+            # Its UTF-8 bytes: bash reads `\u` as the character only in a UTF-8 locale.
+            escaped.extend(f"\\x{byte:02x}" for byte in character.encode())
         else:
             escaped.append(character)
     return "$'" + "".join(escaped) + "'"
