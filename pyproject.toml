@@ -35,8 +35,11 @@ classifiers = [
     # PEP 639 deprecates licence classifiers in favour of a `License-Expression`
     # SPDX field, and Poetry now warns about this classifier. Moving to the
     # field means moving all of `[tool.poetry]` to the PEP 621 `[project]`
-    # table, which is a separate packaging change. Dropping the classifier
-    # without adding the expression would leave no structured licence metadata.
+    # table, which waits for a change of build tool: `make sbom` runs
+    # `cyclonedx-py poetry`, which reads the dependency graph from
+    # `[tool.poetry]`. The other `poetry check` warnings ("use [project.*]")
+    # have the same cause. Dropping the classifier without adding the
+    # expression would leave no structured licence metadata.
     # The SPDX identifier is `Apache-2.0`.
     "License :: OSI Approved :: Apache Software License",
     "Natural Language :: English",
