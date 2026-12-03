@@ -255,3 +255,48 @@ def test_a_pipe_state_reads_is_refused(repo: Path, tmp_path: Path, name: str) ->
 
     assert done.returncode == 2, done.stderr
     assert name in done.stderr and "not a regular file" in done.stderr, done.stderr
+
+
+def _bare_like_with_a_pipe_at_head(tmp_path: Path) -> Path:
+    """A directory Git would take as bare, by `objects` and `refs`, with a pipe at HEAD."""
+    path = tmp_path / "p"
+    (path / "objects").mkdir(parents=True)
+    (path / "refs").mkdir()
+    os.mkfifo(path / "HEAD")
+    return path
+
+
+def test_plain_git_waits_on_a_pipe_at_head_in_a_bare_like_directory(tmp_path: Path) -> None:
+    """Positive control: Git opens HEAD to decide whether the directory is a repository."""
+    path = _bare_like_with_a_pipe_at_head(tmp_path)
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run(
+            ["git", "rev-parse", "--git-dir"], cwd=path, capture_output=True, timeout=5, check=False
+        )
+
+
+def test_a_pipe_at_head_in_a_bare_like_directory_is_refused(tmp_path: Path) -> None:
+    _refused(_bare_like_with_a_pipe_at_head(tmp_path), "HEAD")
+
+
+def test_a_pipe_at_head_in_a_bare_like_parent_is_refused(tmp_path: Path) -> None:
+    """Git looks for a repository in each parent and would open that HEAD too.
+
+    The search stops there, so the directory given is judged alone.
+    """
+    done = _summary(_bare_like_with_a_pipe_at_head(tmp_path) / "refs")
+    assert done is not None, "Reveille waited on it"
+    assert done.returncode == 2, done.stderr
+
+
+def test_a_large_head_in_a_bare_like_directory_inside_a_working_tree_is_passed_over(
+    repo: Path,
+) -> None:
+    """Git reads only the start of that HEAD, finds no repository there, and goes on up."""
+    junk = repo / "vendor" / "junk"
+    (junk / "objects").mkdir(parents=True)
+    (junk / "refs").mkdir()
+    (junk / "HEAD").write_bytes(b"x" * 9_000_000)
+    done = _summary(junk / "refs")
+    assert done is not None, "Reveille waited on it"
+    assert done.returncode == 0, done.stderr

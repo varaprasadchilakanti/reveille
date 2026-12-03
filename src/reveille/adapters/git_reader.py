@@ -3683,7 +3683,8 @@ def _git_dir_of(start: Path, *, search_up: bool) -> Path | None:
         when it is bare, or None when none is found.
 
     Raises:
-        RepositoryError: If a `.git` file is not a regular file.
+        RepositoryError: If a `.git` file is not a regular file, or the `HEAD`
+            of a directory holding `objects` and `refs` is a named pipe or a device.
     """
     for directory in [start, *start.parents] if search_up else [start]:
         dot_git = directory / ".git"
@@ -3697,6 +3698,12 @@ def _git_dir_of(start: Path, *, search_up: bool) -> Path | None:
             if not pointer.startswith("gitdir: "):
                 return None
             return directory / pointer.removeprefix("gitdir: ")
+        # Git opens a HEAD that is not a link, to decide whether this is a Git
+        # directory; it reads only the start, so no size limit applies here.
+        head = directory / "HEAD"
+        bare_like = (directory / "objects").is_dir() and (directory / "refs").is_dir()
+        if bare_like and not head.is_symlink():
+            _checked(head, bounded=False)
         if holds_a_git_directory(directory):
             return directory
     return None

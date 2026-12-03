@@ -120,6 +120,10 @@ before 0.8.0 predate the convention and are left as they were released.
 - In `generate --format csv` and `repos --format csv`, a cell from repository text that starts
   with a line feed, or with the full-width form of `=`, `+`, `-` or `@`, was written as is (0.8.0
   to 0.10.x are affected). It now gets a leading apostrophe, as `=` already did.
+- A directory holding `objects` and `refs`, with a named pipe or a device at `HEAD`, made every
+  command that opens a repository wait until Git was stopped: Git opens that `HEAD` to decide
+  whether the directory is a repository. It is now refused before Git runs, as the same file in a
+  `.git` directory already was (0.10.x is affected; earlier releases had no such check).
 - Every Git command Reveille starts, the checks before a repository is opened included, runs
   with every network protocol disallowed and lazy fetching off, so a missed partial clone cannot
   make it fetch. No known read did; no command changes for users. The `git version` GitPython runs
