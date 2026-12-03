@@ -270,6 +270,10 @@ filterwarnings = [
     "ignore::PendingDeprecationWarning",
     "ignore::ResourceWarning",
     "ignore::coverage.exceptions.CoverageWarning",
+    # Later entries win: a deprecated call made from Reveille's own code fails
+    # the run, while the libraries' own deprecations stay quiet.
+    "error::DeprecationWarning:reveille(\\..*)?\\Z",
+    "error::PendingDeprecationWarning:reveille(\\..*)?\\Z",
 ]
 
 
