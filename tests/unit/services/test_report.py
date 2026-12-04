@@ -377,6 +377,6 @@ def test_a_stopped_read_of_rows_leaves_git_able_to_run(tmp_path: Path) -> None:
         patch("reveille.services.report._repository_row", side_effect=KeyboardInterrupt),
         pytest.raises(KeyboardInterrupt),
     ):
-        _read_rows([tmp_path / "a"], tmp_path, day, day, 1, [])
+        _read_rows([tmp_path / "a"], tmp_path, day, day, 1, [], None)
 
     assert "git version" in _TimedGit().execute(["git", "version"])

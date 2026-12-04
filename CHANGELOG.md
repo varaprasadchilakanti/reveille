@@ -15,6 +15,12 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `repos` called a repository `empty`, with nothing said, when it had commits and none was
+  counted. Its row now gives the reason when HEAD names a branch with no commits while a branch or
+  tag has some (a mirror whose default branch was renamed), or every commit is dated after a window
+  that ends today; the row stays `empty` and the exit code 0. When none of its commits could be
+  read, the row is `not_read`, as `summary` exits 2 there, so a directory holding only such
+  repositories now exits 2. `reason` may now be set on an `empty` row, in JSON and CSV too.
 - `who-changed` resolved a directory link in a path given absolute, or relative from inside the
   repository: with `dl` a link to `d`, `dl/f` was answered as `d/f`, and a path through a link
   leaving the repository was refused as outside it. The path inside the repository is now read as

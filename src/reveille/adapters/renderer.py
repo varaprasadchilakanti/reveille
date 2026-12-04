@@ -798,8 +798,9 @@ class Renderer:
         counts = status_counts(rows)
         rule = (
             f"Status by days since the last commit: active within {days}, quiet within "
-            f"{max(days, QUIET_UNTIL_DAYS)}, dormant beyond; empty has no commit, or none left "
-            "after --exclude-author. People are counted per repository, so the column does "
+            f"{max(days, QUIET_UNTIL_DAYS)}, dormant beyond; empty has no commit counted, and "
+            "says why when HEAD names a branch with no commits or every commit is dated "
+            "after today. People are counted per repository, so the column does "
             "not add up to a number of people."
         )
         if output_format == "json":
@@ -1211,7 +1212,8 @@ def _repository_line(row: RepositoryActivity) -> str:
     if row.status == "not_read":
         return f"- {row.path}: not read ({row.reason}){linked}"
     if row.last_commit is None:
-        return f"- {row.path}: empty{linked}"
+        why = f" ({row.reason})" if row.reason else ""
+        return f"- {row.path}: empty{why}{linked}"
     automated = (
         f" and {_counted(row.automated_accounts, 'automated account')}"
         if row.automated_accounts
@@ -1239,7 +1241,7 @@ def _repository_markdown_row(row: RepositoryActivity) -> str:
     counts = (row.commits, row.people, row.automated_accounts)
     cells = [
         _md(row.path) + linked,
-        f"not read: {_md(row.reason or '')}" if unread else row.status,
+        f"{'not read' if unread else row.status}: {_md(row.reason)}" if row.reason else row.status,
         last,
         days,
         *("" if unread else f"{count:,}" for count in counts),

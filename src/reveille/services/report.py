@@ -222,8 +222,12 @@ def _read_rows(
     end: datetime.date,
     days: int,
     exclude_authors: list[str],
+    until: datetime.date | None,
 ) -> tuple[list[RepositoryActivity], set[str]]:
-    """Read each repository's row, and the --exclude-author values matched."""
+    """Read each repository's row, and the --exclude-author values matched.
+
+    `until` is as given, for `_repository_row`.
+    """
     rows: list[RepositoryActivity] = []
     matched: set[str] = set()
     # Read in parallel, as a row mostly waits for Git. Each has its own reader and
@@ -233,7 +237,13 @@ def _read_rows(
     def read_row(path: Path) -> tuple[RepositoryActivity, set[str], list[logging.LogRecord]]:
         with held.on_this_thread() as records:
             row, matched_here = _repository_row(
-                path, path.relative_to(directory).as_posix(), start, end, days, exclude_authors
+                path,
+                path.relative_to(directory).as_posix(),
+                start,
+                end,
+                days,
+                exclude_authors,
+                until,
             )
         return _as_shared(row, path, directory), matched_here, records
 
@@ -314,7 +324,7 @@ def repositories_text(
             f"No Git repository found in '{directory}' within {depth} "
             f"{'level' if depth == 1 else 'levels'}.{hint}"
         )
-    rows, matched = _read_rows(found, directory, start, end, days, exclude_authors)
+    rows, matched = _read_rows(found, directory, start, end, days, exclude_authors, until)
     unmatched = [value for value in exclude_authors if value not in matched]
     if unmatched:
         _notify(
@@ -414,8 +424,22 @@ def _repository_row(
     end: datetime.date,
     days: int,
     exclude_authors: list[str],
+    until: datetime.date | None,
 ) -> tuple[RepositoryActivity, set[str]]:
     """Read the row of repository `path` (`relative` to the directory searched), or say why not.
+
+    A repository that has commits, none of them counted, is `empty` with the
+    reason; one whose commits could not be read is `not_read`, as `summary`
+    exits 2 there.
+
+    Args:
+        path: The repository.
+        relative: Its path as shown.
+        start: The window's first day.
+        end: The window's last day.
+        days: The window's length.
+        exclude_authors: As given.
+        until: `--until` as given, or None for a window ending today.
 
     Returns:
         The row, and the exclusion values that matched something in it.
@@ -434,19 +458,21 @@ def _repository_row(
         else:
             # Only a date is needed from the history before the window.
             last_commit = reader.last_commit_date(end)
-        matched = set(reader.matched_exclusions)
-        return (
-            describe_repository(
-                relative,
-                None if branch == "HEAD" else branch,
-                last_commit,
-                in_window,
-                end,
-                days,
-                shallow=reader.is_shallow(),
-            ),
-            matched,
+        row = describe_repository(
+            relative,
+            None if branch == "HEAD" else branch,
+            last_commit,
+            in_window,
+            end,
+            days,
+            shallow=reader.is_shallow(),
         )
+        matched = set(reader.matched_exclusions)
+        if last_commit is None:
+            # A default window ends today; `--until` is taken as asked.
+            cutoff = end if until is None else None
+            row = replace(row, reason=_why_none_counted(reader, exclude_authors, cutoff))
+        return row, matched
     except ReveilleError as exc:
         # The first sentence, with the repository's own path made relative.
         reason = str(exc).replace(str(path), relative).split(". ")[0].rstrip(".")
@@ -544,8 +570,9 @@ def _as_shared(row: RepositoryActivity, path: Path, directory: Path) -> Reposito
 def _read_or_empty(
     reader: GitReader,
     since: datetime.date | None,
-    until: datetime.date,
+    until: datetime.date | None,
     exclude_authors: list[str],
+    dated_until: datetime.date | None = None,
 ) -> list[Commit]:
     """Read a window's commits without line counts, or none if it holds none."""
     try:
@@ -558,9 +585,42 @@ def _read_or_empty(
             line_counts=False,
             report_unmatched=False,
             co_authors=bool(exclude_authors),
+            dated_until=dated_until,
         )
     except EmptyRepositoryError:
         return []
+
+
+def _why_none_counted(
+    reader: GitReader, exclude_authors: list[str], cutoff: datetime.date | None
+) -> str | None:
+    """Say why a repository with no commit counted is empty, when it has commits.
+
+    For a window ending today, the history is read as `summary` reads it: whole,
+    with commits dated after today counted apart.
+
+    Args:
+        reader: The repository's reader.
+        exclude_authors: As given.
+        cutoff: A default window's last day, or None for `--until`.
+
+    Returns:
+        The reason, or None for a repository with no commit to count.
+
+    Raises:
+        RepositoryError: If it has commits and none could be read, as in `summary`.
+    """
+    dated_after = 0
+    if cutoff is not None:
+        _read_or_empty(reader, None, None, exclude_authors, cutoff)
+        dated_after = reader.commits_dated_after
+    if dated_after and cutoff is not None:
+        later = "it" if dated_after == 1 else "them"
+        return (
+            f"{_count(dated_after)} dated after {cutoff.isoformat()}; "
+            f"pass --until with a later date to count {later}"
+        )
+    return reader.commits_on_another_branch()
 
 
 #: Areas whose earlier history is looked up for "active again", in one pass.

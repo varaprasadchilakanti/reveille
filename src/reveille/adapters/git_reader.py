@@ -1389,6 +1389,26 @@ class GitReader:
             f"other branches do. Name one, for example --branch {example}."
         )
 
+    def commits_on_another_branch(self) -> str | None:
+        """Say which branch or tag has commits when HEAD names a branch that has none.
+
+        A mirror whose default branch was renamed keeps HEAD on the old name.
+
+        Returns:
+            One sentence without its full stop, or None when HEAD has a commit
+            or no branch or tag has one.
+        """
+        if self._head_is_born():
+            return None
+        for kind, prefix in (("branch", "refs/heads/"), ("tag", "refs/tags/")):
+            other = str(self._git().for_each_ref("--count=1", "--format=%(refname)", prefix))
+            if other:
+                return (
+                    f"HEAD names '{self._resolve_active_branch()}', which has no commits; "
+                    f"{kind} '{other.removeprefix(prefix)}' has some"
+                )
+        return None
+
     def _resolve_active_branch(self) -> str:
         """Return the active branch name, as shown, or 'HEAD' when detached.
 

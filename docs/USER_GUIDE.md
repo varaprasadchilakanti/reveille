@@ -392,8 +392,14 @@ Finds the Git repositories in a directory and gives one row per repository: its 
 date of the last non-merge commit and the days since, and the commits, people and automated
 accounts in the window (the last 90 days to today, UTC; `--days` and `--until` change it), with a
 status by fixed rules: **active** with a commit in the window, **quiet** with one in the last 365
-days, **dormant** beyond that, **empty** with no commit (or none left after `--exclude-author`).
-The rules are stated in every format ([ADR 0026](adr/0026-many-repositories-one-row-each.md)).
+days, **dormant** beyond that, **empty** with no commit counted (none, or none left after
+`--exclude-author`). The rules are stated in every format
+([ADR 0026](adr/0026-many-repositories-one-row-each.md)). An `empty` row whose repository has
+commits gives the reason: its HEAD names a branch with no commits while a branch or tag has some
+(a mirror whose default branch was renamed), or, in a window that ends today, every commit is dated
+after today. With `--until` the window is taken as asked, so a repository begun after it is `empty`
+with no reason. When, in a window that ends today, the repository has commits and none could be
+read, the row is `not_read`, as `summary` there exits 2.
 
 - **What counts as a repository:** a directory holding `.git`, or a bare repository (`HEAD`,
   `objects` and `refs`), so a folder of server-side mirrors works. The search goes one level down
