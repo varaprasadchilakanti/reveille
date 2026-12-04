@@ -833,7 +833,10 @@ def _written_by_reveille(path: Path, output_format: str) -> bool:
         descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(descriptor, "rb") as handle:
             head = handle.read(_REPORT_HEAD_BYTES)
-            head_text = head.decode("utf-8", errors="replace").lstrip("\ufeff")
+            # Before 0.10.0, JSON was written with the platform's line ends, CRLF on Windows.
+            head_text = (
+                head.decode("utf-8", errors="replace").lstrip("\ufeff").replace("\r\n", "\n")
+            )
     except FileNotFoundError:
         return True
     except OSError:

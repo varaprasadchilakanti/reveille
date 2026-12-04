@@ -160,8 +160,9 @@ before 0.8.0 predate the convention and are left as they were released.
 - `generate` with no `--output`, or with `--output reveille-report.html`, replaced a file of that
   name, or `reveille-report.json` or `.csv` with `--format`, at the top of the working tree that
   was not a Reveille report, committed or not. It now exits 2 and names the file; `--output` with
-  its absolute path replaces it. A JSON report from 0.7.0, and a report whose title runs past
-  4,096 bytes, are now taken for reports, here and where a configuration file sets the path.
+  its absolute path replaces it. A JSON report from 0.7.0, one written on Windows before 0.10.0
+  (CRLF line ends), and a report whose title runs past 4,096 bytes, are now taken for reports,
+  here and where a configuration file sets the path.
 - In text output, an author name, path, tag, area or file type holding `, ` read as several items,
   and one holding ` and ` or `. `, or the text `and 3 more`, as the end of the list: authors
   `Alice` and `Bob, Carol, Dave` read as four. Such an item is now shown quoted, as is one holding

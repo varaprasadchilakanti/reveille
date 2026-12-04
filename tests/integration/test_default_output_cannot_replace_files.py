@@ -148,6 +148,10 @@ def test_a_path_a_named_configuration_file_sets_is_chosen(repo: Path) -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
+        (
+            "reveille-report.json",
+            '{\n  "schema_version": "1",\n  "metadata": {\n    "name": "r"',
+        ),
         # 0.7.0 wrote JSON with no schema version.
         (
             "reveille-report.json",
@@ -160,8 +164,10 @@ def test_a_path_a_named_configuration_file_sets_is_chosen(repo: Path) -> None:
         ),
     ],
 )
-def test_an_earlier_report_is_replaced(repo: Path, name: str, text: str) -> None:
-    (repo / name).write_text(text, encoding="utf-8")
+@pytest.mark.parametrize("line_end", ["\n", "\r\n"], ids=["LF", "CRLF"])
+def test_an_earlier_report_is_replaced(repo: Path, name: str, text: str, line_end: str) -> None:
+    """Before 0.10.0, JSON was written with the platform's line ends, CRLF on Windows."""
+    (repo / name).write_bytes(text.replace("\n", line_end).encode("utf-8"))
     output_format = name.rsplit(".", 1)[1]
 
     result = CliRunner().invoke(app, ["generate", "--quiet", "--format", output_format])
