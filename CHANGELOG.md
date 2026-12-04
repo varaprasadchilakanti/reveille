@@ -15,6 +15,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- The `--exclude-path` help now says a commit that changed no file is not counted once a path is
+  excluded, as the user guide does. `init --help` now says it runs at a repository root and exits
+  2 elsewhere, even with `--output`, except `-o -`. The user guide now says only `generate` writes
+  progress and takes `--quiet`.
 - Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
   U+061C) in a name as an escape, such as `\u200f`, as they show every direction control, since
   an obeyed one can reorder what follows it; JSON keeps the mark. The 0.10.0 notes named only

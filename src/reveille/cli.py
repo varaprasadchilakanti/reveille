@@ -220,7 +220,8 @@ def _discard_stdout() -> None:
 
 _EXCLUDE_PATH_HELP = (
     "Leave a path out of every figure, relative to the repository root and matched "
-    "literally; a directory takes everything under it. Repeatable."
+    "literally; a directory takes everything under it. Repeatable. With any path "
+    "excluded, a commit that changed no file is not counted."
 )
 
 # Command-line spelling of the configuration fields a user can get wrong.
@@ -1843,11 +1844,12 @@ def init(
 ) -> None:
     """Scaffold an annotated reveille.toml configuration file.
 
-    Writes a configuration file to the current directory (or the path given
-    by --output; `-o -` prints it instead) with every key present and
-    commented out, showing its default. Uncomment and edit only the keys you want to override. Pass
-    --mailmap to also generate an annotated .mailmap template at the
-    repository root.
+    Run it at a repository root; anywhere else it exits 2, even with
+    --output, unless it is `-o -`, which prints the file and needs no
+    repository. Writes a configuration file there (or to the path given by
+    --output) with every key present and commented out, showing its default.
+    Uncomment and edit only the keys you want to override. Pass --mailmap to
+    also generate an annotated .mailmap template at the repository root.
     """
     from reveille.init import (
         DEFAULT_CONFIG_TEMPLATE,

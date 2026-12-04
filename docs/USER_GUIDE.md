@@ -500,9 +500,10 @@ diagnostics to stderr: the `git log` and `git rev-list` invocations and how many
 `generate` adds the resolved configuration (flags and TOML file merged) and the file it wrote.
 `state` runs no `git log` and writes none. Normal output is unchanged.
 
-Progress also goes to stderr: animated on a terminal, one plain line per stage elsewhere (a CI log,
-a pipe, an assistant's tool call). `--quiet` leaves progress out and keeps notes, warnings and
-errors.
+`generate` also writes progress to stderr: animated on a terminal, one plain line per stage
+elsewhere (a CI log, a pipe, an assistant's tool call). `--quiet` leaves progress out and keeps
+notes, warnings and errors. The other commands write no progress and take no `--quiet`
+(`summary --quiet` exits 2).
 
 ---
 
@@ -652,7 +653,7 @@ print dialog is set to.
 
 `reveille init` writes an annotated `reveille.toml` with every key present, commented out and
 described. The current directory must be a repository root; anywhere else it exits 2, even with
-`--output`.
+`--output`, unless it is `-o -`.
 
 ```bash
 reveille init
