@@ -100,3 +100,14 @@ def test_the_report_carries_the_notices(tmp_path: Path) -> None:
 
     assert str(escape(_NOTICES)) in html
     assert "<summary>Third-party licences</summary>" in html
+
+
+def test_the_notices_cover_the_licences_compliance_names() -> None:
+    """docs/COMPLIANCE.md, Third-party code: 84 versions, sax 1.6.1 under BlueOak-1.0.0."""
+    packages = _PIN["bundled_packages"]
+    licences = {package["license"] for package in packages}
+    blue_oak = [f"{p['name']} {p['version']}" for p in packages if p["license"] == "BlueOak-1.0.0"]
+
+    assert len(packages) == 84
+    assert licences == {"MIT", "ISC", "BSD-3-Clause", "Zlib", "BlueOak-1.0.0"}
+    assert blue_oak == ["sax 1.6.1"]

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from reveille.undecoded import quoted, shell_word
+from reveille.undecoded import SHOWN_ESCAPED, quoted, shell_word
 
 pytestmark = pytest.mark.unit
 
@@ -66,3 +66,45 @@ def test_bash_reads_the_word_back_as_the_same_bytes(tmp_path: Path, name: bytes)
 )
 def test_quoted_writes_an_undecoded_byte_as_text_output_does(text: str, shown: str) -> None:
     assert quoted(text) == shown
+
+
+def test_the_characters_quoted_are_those_text_output_escapes() -> None:
+    """A suggested command quotes exactly what text output shows as an escape."""
+    from reveille.adapters.renderer import _UNSHOWABLE
+    from reveille.cli import _TERMINAL_UNSAFE
+
+    # Text output writes a line feed `\n` (renderer) or `\x0a` (CLI), outside the tables.
+    assert set(_UNSHOWABLE) | set(_TERMINAL_UNSAFE) | {0x0A} == SHOWN_ESCAPED
+
+
+@pytest.mark.parametrize(
+    ("text", "word"),
+    [
+        (f"v1{chr(0x2028)}x", "$'v1\\xe2\\x80\\xa8x'"),
+        (f"v{chr(0xE0041)}", "$'v\\xf3\\xa0\\x81\\x81'"),
+        (f"v{chr(0x85)}", "$'v\\xc2\\x85'"),
+        ("a\nb", "$'a\\x0ab'"),
+        # Text output shows these as they are, so the word does too.
+        (f"a{chr(0x200D)}b", f"'a{chr(0x200D)}b'"),
+        (f"a{chr(0xA0)}b", f"'a{chr(0xA0)}b'"),
+        (f"a{chr(0x2028)}{chr(0xA0)}", f"$'a\\xe2\\x80\\xa8{chr(0xA0)}'"),
+        ("a\tb", "'a\tb'"),
+    ],
+)
+def test_a_character_text_output_escapes_is_quoted_as_an_escape(text: str, word: str) -> None:
+    assert shell_word(text) == word
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize(
+    "text", ["it's", f"v1{chr(0x2028)}x", f"v{chr(0xE0041)}", "a\nb", f"c{chr(0x85)}\udcff"]
+)
+@pytest.mark.parametrize("locale", ["C", "C.UTF-8"])
+def test_bash_reads_an_escaped_character_back(text: str, locale: str) -> None:
+    out = subprocess.run(
+        [shutil.which("bash") or "bash", "-c", f"printf '%s\\0' {shell_word(text)}"],
+        check=True,
+        capture_output=True,
+        env={**os.environ, "LC_ALL": locale},
+    ).stdout
+    assert out.decode("utf-8", "surrogateescape") == text + "\0"

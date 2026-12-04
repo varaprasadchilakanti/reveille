@@ -69,7 +69,7 @@ from reveille.domain.state import QUIET_BRANCH_DAYS, RepositoryState, Worktree
 from reveille.domain.summary import Finding, longest_quiet_run, summarise, whole_percent
 from reveille.exceptions import OutputPathError, RenderError
 from reveille.replacing import write_replacing
-from reveille.undecoded import json_text, shell_word
+from reveille.undecoded import json_text, quoted, shell_word
 
 # The residual pie slice's label.
 _OTHER_LABEL: str = "Other Contributors"
@@ -639,7 +639,9 @@ class Renderer:
             # A repeated name carries its address.
             counts = Counter(n for n, _e in people)
             repeated = {n for n, count in counts.items() if count > 1}
-            shown = ", ".join(f"{n} <{e}>" if n in repeated else n for n, e in people[:limit])
+            shown = ", ".join(
+                f"{_item(n)} <{_item(e)}>" if n in repeated else _item(n) for n, e in people[:limit]
+            )
             rest = len(people) - min(len(people), limit)
             return f"{shown} and {rest:,} more" if rest else shown
 
@@ -756,17 +758,17 @@ class Renderer:
             f"{_counted(facts.commits, 'commit')} by {who}, "
             f"{facts.first.isoformat()} to {facts.last.isoformat()}"
             + (f"; {facts.co_authored:,} credit a co-author." if facts.co_authored else "."),
-            f"Most changed areas: {listed([f'{a} {n:,}' for a, n in facts.areas])}.",
-            f"File changes by type: {listed([f'{t} {n:,}' for t, n in facts.file_types])}.",
+            f"Most changed areas: {listed([f'{_item(a)} {n:,}' for a, n in facts.areas])}.",
+            f"File changes by type: {listed([f'{_item(t)} {n:,}' for t, n in facts.file_types])}.",
             f"Files added: {facts.files_added:,}.",
         ]
         if facts.active_again:
             lines.append(
                 f"Active again after {QUIET_DAYS} or more quiet days: "
-                f"{listed(list(facts.active_again))}."
+                f"{listed([_item(area) for area in facts.active_again])}."
             )
         if tags:
-            lines.append(f"Tags in the range: {listed(tags)}.")
+            lines.append(f"Tags in the range: {listed([_item(tag) for tag in tags])}.")
         lines.append(f"Next: {_next_brief(tip, until, carried)}")
         lines.append(_NOTICE)
         return _joined(lines)
@@ -796,8 +798,9 @@ class Renderer:
         counts = status_counts(rows)
         rule = (
             f"Status by days since the last commit: active within {days}, quiet within "
-            f"{max(days, QUIET_UNTIL_DAYS)}, dormant beyond; empty has no commit, or none left "
-            "after --exclude-author. People are counted per repository, so the column does "
+            f"{max(days, QUIET_UNTIL_DAYS)}, dormant beyond; empty has no commit counted, and "
+            "says why when HEAD names a branch with no commits or every commit is dated "
+            "after today. People are counted per repository, so the column does "
             "not add up to a number of people."
         )
         if output_format == "json":
@@ -1209,7 +1212,8 @@ def _repository_line(row: RepositoryActivity) -> str:
     if row.status == "not_read":
         return f"- {row.path}: not read ({row.reason}){linked}"
     if row.last_commit is None:
-        return f"- {row.path}: empty{linked}"
+        why = f" ({row.reason})" if row.reason else ""
+        return f"- {row.path}: empty{why}{linked}"
     automated = (
         f" and {_counted(row.automated_accounts, 'automated account')}"
         if row.automated_accounts
@@ -1237,7 +1241,7 @@ def _repository_markdown_row(row: RepositoryActivity) -> str:
     counts = (row.commits, row.people, row.automated_accounts)
     cells = [
         _md(row.path) + linked,
-        f"not read: {_md(row.reason or '')}" if unread else row.status,
+        f"{'not read' if unread else row.status}: {_md(row.reason)}" if row.reason else row.status,
         last,
         days,
         *("" if unread else f"{count:,}" for count in counts),
@@ -2275,10 +2279,32 @@ def _strip_theme_colours(layout: dict[str, Any]) -> None:
             value.pop(key, None)
 
 
+#: Text that, inside one item, would read as a list's own separator or end.
+_LIST_PUNCTUATION = (",", " and ", ". ", "; ")
+
+
+def _item(text: str) -> str:
+    """Return a list item from repository text, quoted if it holds a list's punctuation.
+
+    Text output joins items with `, ` (fields with `; `), ends a list with
+    `and N more`, then a full stop; an item holding those, opening with `and `,
+    or ending in a full stop, would read as several items or as the end. One
+    opening with a quote mark is quoted too, so it cannot pass for a quoted item.
+    An empty one is shown as `""`, not as nothing.
+    """
+    if not text:
+        return '""'
+    ambiguous = text.endswith(".") or text.startswith(("'", '"'))
+    # A leading space, so an item opening with `and ` matches ` and `.
+    if ambiguous or any(mark in f" {text}" for mark in _LIST_PUNCTUATION):
+        return quoted(text)
+    return text
+
+
 def _listed(items: tuple[str, ...] | list[str], limit: int) -> str:
-    """Join at most `limit` items, saying how many more there are."""
+    """Join at most `limit` items from repository text, saying how many more there are."""
     rest = len(items) - limit
-    shown = ", ".join(items[:limit])
+    shown = ", ".join(_item(item) for item in items[:limit])
     return f"{shown} and {rest:,} more" if rest > 0 else shown
 
 
@@ -2404,11 +2430,10 @@ def _state_lines(
     if history_replaced:
         lines.append("Replace refs or a graft file are present and not followed.")
     if state.filters_not_run:
-        # `filter=` names a driver with no name; show it, not an empty list.
-        named = tuple(name or '""' for name in state.filters_not_run)
+        # `filter=` can name a driver with no name; `_listed` shows it as `""`.
         lines.append(
             f"Not run: the content filters this repository's own config names "
-            f"({_listed(named, limit)}); files they cover may show as modified."
+            f"({_listed(state.filters_not_run, limit)}); files they cover may show as modified."
         )
     lines.append(_STATE_NOTICE)
     return lines

@@ -181,7 +181,10 @@ class TestRecordForgery:
         assert not any("Phantom" in n for n in names), f"fabricated contributor: {names}"
 
     def test_a_forged_timestamp_is_skipped_rather_than_crashing(self, tmp_path: Path) -> None:
-        """An out-of-range timestamp previously raised an unhandled OverflowError."""
+        """An out-of-range timestamp previously raised an unhandled OverflowError.
+
+        Both times are forged: the history read takes the committer time (`%ct`).
+        """
         repo = _init_repo(tmp_path / "repo")
         tree = _run(["git", "rev-parse", "HEAD^{tree}"], repo).strip()
         parent = _run(["git", "rev-parse", "HEAD"], repo).strip()
@@ -190,7 +193,7 @@ class TestRecordForgery:
         obj.write_text(
             f"tree {tree}\nparent {parent}\n"
             "author Real <real@example.com> 99999999999999999999 +0000\n"
-            "committer Real <real@example.com> 1700000000 +0000\n\nforged\n",
+            "committer Real <real@example.com> 99999999999999999999 +0000\n\nforged\n",
             encoding="utf-8",
             newline="\n",  # Windows writes CRLF by default; Git refuses the object
         )
@@ -752,7 +755,10 @@ class TestSecondPassFindings:
         name = {"html": "reveille-report.html", "json": "r.json", "csv": "r.csv"}[fmt]
         os.link(head, repo / name)
 
-        result = _run_console_script(["generate", "--format", fmt, "--output", name], cwd=repo)
+        # In full: the default name alone does not replace a file that is not a report.
+        result = _run_console_script(
+            ["generate", "--format", fmt, "--output", str(repo / name)], cwd=repo
+        )
 
         assert result.returncode == 0, result.stderr
         assert head.read_bytes() == head_before

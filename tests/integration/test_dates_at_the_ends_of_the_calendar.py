@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -170,3 +171,93 @@ def test_a_co_author_past_the_window_is_not_credited(workspace: Path) -> None:
 
     assert result.exit_code == ExitCode.SUCCESS, result.stderr
     assert json.loads(result.stdout)["totals"]["commits_with_co_authors"] == 0
+
+
+def _forge_committer_time(repo: Path, branch: str, seconds: str) -> None:
+    """Point a branch at a copy of HEAD whose committer time is `seconds`."""
+    raw = subprocess.run(
+        ["git", "cat-file", "commit", "HEAD"], cwd=repo, check=True, capture_output=True
+    ).stdout
+    lines = raw.split(b"\n")
+    lines = [
+        re.sub(rb"> -?[0-9]+ ", b"> " + seconds.encode() + b" ", line)
+        if line.startswith(b"committer ")
+        else line
+        for line in lines
+    ]
+    sha = (
+        subprocess.run(
+            ["git", "hash-object", "-t", "commit", "-w", "--stdin", "--literally"],
+            cwd=repo,
+            input=b"\n".join(lines),
+            check=True,
+            capture_output=True,
+        )
+        .stdout.decode()
+        .strip()
+    )
+    subprocess.run(["git", "update-ref", f"refs/heads/{branch}", sha], cwd=repo, check=True)
+
+
+@pytest.mark.parametrize("seconds", ["99999999999999", "-86400"])
+@pytest.mark.parametrize("branch", ["side", "main"])
+def test_state_reads_a_branch_whose_date_no_calendar_holds(
+    workspace: Path, seconds: str, branch: str
+) -> None:
+    """The branch is counted; with no date, it is not called quiet."""
+    repo = workspace / "r"
+    _forge_committer_time(repo, branch, seconds)
+
+    result = CliRunner().invoke(app, ["state", "--repo", str(repo), "--format", "json"])
+
+    assert result.exit_code == ExitCode.SUCCESS, result.stderr
+    state = json.loads(result.stdout)
+    assert state["branches"]["local"] == (2 if branch == "side" else 1), state
+    assert state["branches"]["quiet"] == 0, state
+
+
+@pytest.mark.parametrize("seconds", ["99999999999999", "-86400"])
+def test_brief_passes_over_an_undatable_commit_to_the_change_before_it(
+    tmp_path: Path, seconds: str
+) -> None:
+    """`docs` changed in 2019-01, then in an undatable commit, then in 2020-03.
+
+    Read from a 2020-01 commit that changed `src` only, `docs` last changed in
+    2019-01, so it is active again after 90 quiet days. Git prints a negative
+    time as nothing in `%ct`; that commit must not take the 2020-01 date.
+    """
+    repo = tmp_path / "r"
+    (repo / "docs").mkdir(parents=True)
+    (repo / "src").mkdir()
+
+    def git(*args: str, date: str | None = None) -> str:
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date} if date else None
+        return subprocess.run(
+            ["git", "-c", "user.name=A", "-c", "user.email=a@e.test", *args],
+            cwd=repo,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def change(path: str, text: str, message: str, date: str | None = None) -> None:
+        (repo / path).write_text(text, encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-qm", message, date=date)
+
+    git("init", "-q", "-b", "main")
+    change("docs/d", "1", "one", "2019-01-01T00:00:00Z")
+    change("docs/d", "2", "two", "2019-06-01T00:00:00Z")
+    _forge_committer_time(repo, "main", seconds)
+    git("reset", "-q", "--hard", "main")
+    change("src/a", "1", "three", "2020-01-01T00:00:00Z")
+    start = git("rev-parse", "HEAD")
+    change("docs/d", "3", "four", "2020-03-01T00:00:00Z")
+
+    result = CliRunner().invoke(
+        app, ["brief", "--repo", str(repo), "--from", start, "--format", "json"]
+    )
+
+    assert result.exit_code == ExitCode.SUCCESS, result.stderr
+    assert json.loads(result.stdout)["active_again"]["list"] == ["docs"]

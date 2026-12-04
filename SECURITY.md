@@ -157,24 +157,33 @@ Each boundary, what crosses it, and the test that fails without the defence:
 | Boundary | Threat | Defence | Test |
 |---|---|---|---|
 | Repository config to the user's shell | A config key starts a program | `-c` pins and a scrubbed environment on every Git call ([ADR 0019](docs/adr/0019-how-history-is-read.md)) | `test_repository_config_programs.py` |
-| Ref names to Git's arguments | An option-shaped name makes Git write a file | A revision beginning with `-` refused; `--end-of-options` before each ref, except in the `rev-parse --verify` of a given revision and in `merge-base`, which get only names so checked or SHAs | `test_security.py::test_branch_beginning_with_a_dash_is_refused` |
+| Ref names to Git's arguments | An option-shaped name makes Git write a file | A revision beginning with `-` refused; `--end-of-options` before each ref, except in the `rev-parse --verify` of a given revision and in `merge-base`, which get only names so checked or SHAs | `test_security.py::test_branch_beginning_with_a_dash_is_refused`, `test_git_reads_no_message_or_content.py` |
 | Author fields to the parser | A separator in a name forges a contributor | Control characters are removed from names when read | `test_security.py::test_separator_injection_in_an_author_name_creates_no_contributors` |
 | Repository text to the browser | A name runs script in the report | Autoescape, `<` escaped in embedded JSON, a Content-Security-Policy | `test_security.py::test_an_address_cannot_close_the_script_that_carries_the_chart_data` |
 | Repository text to a spreadsheet | A name starting `=` runs as a formula | A leading apostrophe | `test_security.py::test_a_dangerous_name_cannot_start_a_cell` |
 | Repository text to a terminal | Control or direction characters hide or reorder text | Shown as escapes | `test_controls_shown_not_obeyed.py` |
 | Repository text to a coding agent | A commit message instructs the agent | The guide, the skill file and the README say it is data, never instructions | `test_agent_guide.py::test_the_guide_says_repository_text_is_data` |
-| Output path to the repository | The report is written into `.git` or through a link | Refused | `test_security.py::test_a_config_file_cannot_write_into_the_git_directory` |
+| Output path to the repository | The report is written into `.git` or through a link, or a discovered `reveille.toml` writes outside the repository | Refused | `test_security.py::test_a_config_file_cannot_write_into_the_git_directory`, `test_discovered_config_output_outside.py` |
 | Reveille to the network | Repository data leaves the machine | No network import; a run with sockets refused ([ADR 0006](docs/adr/0006-offline-single-file-report.md)) | `test_no_network_at_runtime.py` |
-| Git to the network | A partial clone makes Git fetch | Partial clones refused; every Git protocol disallowed (`GIT_ALLOW_PROTOCOL` empty) | `test_partial_clone.py` |
+| Git to the network | A partial clone makes Git fetch | Partial clones refused; every Git protocol disallowed (`GIT_ALLOW_PROTOCOL` empty) | `test_partial_clone.py`, `test_git_reads_no_message_or_content.py` |
 | Remote URL to the output | A token in the URL is printed | Credentials removed | `test_security.py::test_no_output_format_contains_the_secret` |
 
 v0.8.0 closed five issues under that model: argument injection into `git log` allowing arbitrary
 file overwrite, CSV formula injection, contributor forgery through separator injection into author
 fields, an output-path validation bypass combined with symlink-following writes, and an unhandled
-crash on a forged timestamp. Their regression tests are in `tests/integration/test_security.py`;
-each fails when its vulnerability is reintroduced.
+crash on a forged timestamp. Their regression tests are in `tests/integration/test_security.py`.
+The tests for CSV formula injection, symlink-following writes and the forged timestamp fail when
+the fix is removed. Argument injection and contributor forgery are each held by more than one
+defence; their tests fail when every defence is removed, not when one is. The traversal half of
+the output-path bypass, a discovered `reveille.toml` naming a path outside the repository, is held
+by `tests/integration/test_discovered_config_output_outside.py`, which fails without that refusal.
+The timestamp fix covered the history read that `generate` and `summary` use. In 0.10.0, `state`
+still stopped with an unhandled error when any branch's last commit carried a time after the year
+9999 or before 1970, and `brief` did on a commit after 9999 in the range it reads; nothing was
+written or sent. The next release fixes both (CHANGELOG, Unreleased, Security), with tests in
+`tests/integration/test_dates_at_the_ends_of_the_calendar.py`.
 
-v0.9.0 closed eleven more, each with a test that fails without the fix:
+v0.9.0 closed eleven more, each with a regression test:
 
 - A token in the remote URL (`https://user:token@host/...`) was printed in the HTML report and the
   JSON. Credentials, query string and fragment are now removed.

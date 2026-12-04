@@ -103,6 +103,12 @@ their own options. `reveille help [<command>]` prints the same text as `--help`.
 `--help` (`-h`) works on every command. `reveille --version` (or `-v`) prints the version. It is a
 flag, not a command: `reveille version` exits 2.
 
+In text output, an item of a list (a name or address, path, tag, area or file type) that holds
+`,`, ` and `, `. ` or `; `, opens with `and ` or a quote mark, or ends in a full stop is shown quoted,
+as Python writes a string (`'Bob, Carol'`, `'J. R. Smith'`), so it cannot read as two items or
+as the end of the list; an empty one is shown as `""`. JSON, CSV, and the Markdown of `brief`,
+`state` and `summary` show it as it is.
+
 ### Output path
 
 The parent directory must exist. Refused (exit 2): a path inside a Git directory (this
@@ -114,7 +120,10 @@ in between is not written into (not on Windows). Stopped with SIGTERM or SIGHUP,
 removes its temporary file and exits 143 or 129.
 
 The default path is inside the working tree, untracked, so `git add -A` would commit it; add it to
-`.gitignore` or choose another path. On POSIX systems a new report is readable and writable by its
+`.gitignore` or choose another path. A file already at the default path that is not a Reveille
+report, committed or not, is not replaced: the command exits 2 and names it, and `--output` with
+its absolute path replaces it. With `--format json` or `csv` the file checked is
+`reveille-report.json` or `.csv`. `--output reveille-report.html` is read as the default. On POSIX systems a new report is readable and writable by its
 owner only (mode 600, tested on Linux), because it names people; a report written over an existing
 file keeps that file's permissions. A path outside the repository given with `--output` is written,
 with a warning on stderr; the same path in `reveille.toml` is refused, because a configuration file
@@ -167,15 +176,18 @@ Accounts with `[bot]` in the name or address are already kept out of the people 
 
 ### `--exclude-path`
 
-Leaves a file or directory out of every figure: commits, lines, hotspots, file types and areas.
-The path is relative to the repository root, whichever directory you run from, and matched
-literally: `*.md` is a file of that name, not a pattern, and a space at either end is part of the
-path. A directory takes everything under it. A
-commit that changed only excluded paths is not counted; one that also changed something else is
-counted, without the excluded lines. A path no commit on the branch ever changed is reported on
-stderr (usually a typo). The paths are stated in the report header, the summary and the JSON
-`provenance.filters.exclude_paths`. `generate`, `summary` and `brief` accept it; in
-`reveille.toml`, which only `generate` reads, it is `[filters] exclude_paths`.
+Leaves a file or directory out of every figure: commits, lines, hotspots, file types and areas. The
+path is relative to the repository root, whichever directory you run from, and matched literally:
+`*.md` is a file of that name, not a pattern, and a space at either end is part of the path. A
+directory takes everything under it. A commit that changed only excluded paths is not counted; one
+that also changed something else is counted, without the excluded lines. With any path excluded, a
+commit that changed no file (`git commit --allow-empty`) is not counted either, nor its author if
+that was their only commit, and every figure is computed without it, the first and last commit
+dates and co-author credits included: Git selects the commits by the files they changed. A path no
+commit on the branch ever changed is reported on stderr (usually a typo). The paths are stated in
+the report header, the summary and the JSON `provenance.filters.exclude_paths`. `generate`,
+`summary` and `brief` accept it; in `reveille.toml`, which only `generate` reads, it is `[filters]
+exclude_paths`.
 
 ```bash
 reveille generate --exclude-path vendor --exclude-path docs/generated
@@ -357,17 +369,17 @@ reveille who-changed src/parser/lexer.c --since 2026-01-01
 ```
 
 Takes a path (literal, inside the repository; relative to the current directory when you run it
-inside the repository, else to the repository's root) and the options of `summary` except
-`--exclude-path` and `--format markdown`, plus `--limit` (default 20). The answer lists the path's
-authors alphabetically, the five who changed it most recently (the people to ask first), automated
-accounts and co-authors apart, and when the path was last changed. It gives no count or date per
-person: it says who changed the code, not who did the most, knows or owns it. It reads no line
-counts. A path no commit in the window changed is a
-negative answer (exit 1), unless it is inside a submodule or a nested clone: that history is
-another repository's, so it is refused (exit 2) with the command to ask that repository. A
-submodule that is not checked out, or is in a bare repository, is found from the commit's tree and
-refused the same way. Renames are not followed: history from before a rename belongs to the old
-path.
+inside the repository, else to the repository's root; inside the repository it is read as written,
+as Git reads it, so with `dl` a link to `d`, `dl/f` is not `d/f`) and the options of `summary`
+except `--exclude-path` and `--format markdown`, plus `--limit` (default 20). The answer lists the
+path's authors alphabetically, the five who changed it most recently (the people to ask first),
+automated accounts and co-authors apart, and when the path was last changed. It gives no count or
+date per person: it says who changed the code, not who did the most, knows or owns it. It reads no
+line counts. A path no commit in the window changed is a negative answer (exit 1), unless it is
+inside a submodule or a nested clone: that history is another repository's, so it is refused (exit
+2) with the command to ask that repository. A submodule that is not checked out, or is in a bare
+repository, is found from the commit's tree and refused the same way. Renames are not followed:
+history from before a rename belongs to the old path.
 
 ### `reveille repos`
 
@@ -380,8 +392,14 @@ Finds the Git repositories in a directory and gives one row per repository: its 
 date of the last non-merge commit and the days since, and the commits, people and automated
 accounts in the window (the last 90 days to today, UTC; `--days` and `--until` change it), with a
 status by fixed rules: **active** with a commit in the window, **quiet** with one in the last 365
-days, **dormant** beyond that, **empty** with no commit (or none left after `--exclude-author`).
-The rules are stated in every format ([ADR 0026](adr/0026-many-repositories-one-row-each.md)).
+days, **dormant** beyond that, **empty** with no commit counted (none, or none left after
+`--exclude-author`). The rules are stated in every format
+([ADR 0026](adr/0026-many-repositories-one-row-each.md)). An `empty` row whose repository has
+commits gives the reason: its HEAD names a branch with no commits while a branch or tag has some
+(a mirror whose default branch was renamed), or, in a window that ends today, every commit is dated
+after today. With `--until` the window is taken as asked, so a repository begun after it is `empty`
+with no reason. When, in a window that ends today, the repository has commits and none could be
+read, the row is `not_read`, as `summary` there exits 2.
 
 - **What counts as a repository:** a directory holding `.git`, or a bare repository (`HEAD`,
   `objects` and `refs`), so a folder of server-side mirrors works. The search goes one level down
@@ -417,8 +435,9 @@ The rules are stated in every format ([ADR 0026](adr/0026-many-repositories-one-
 reveille validate --repo /path/to/repository
 ```
 
-Exits 0 if the path is a readable Git repository with at least one commit, 1 if it has none, 2 if
-it cannot be read. Options: `--repo` and `--verbose`. It takes no date options.
+Exits 0 if the path is a readable Git repository whose current branch has at least one commit, 1
+if it has none (the message names a branch that has, if one does), 2 if it cannot be read.
+Options: `--repo` and `--verbose`. It takes no date options.
 
 ### Co-authors
 
@@ -481,9 +500,10 @@ diagnostics to stderr: the `git log` and `git rev-list` invocations and how many
 `generate` adds the resolved configuration (flags and TOML file merged) and the file it wrote.
 `state` runs no `git log` and writes none. Normal output is unchanged.
 
-Progress also goes to stderr: animated on a terminal, one plain line per stage elsewhere (a CI log,
-a pipe, an assistant's tool call). `--quiet` leaves progress out and keeps notes, warnings and
-errors.
+`generate` also writes progress to stderr: animated on a terminal, one plain line per stage
+elsewhere (a CI log, a pipe, an assistant's tool call). `--quiet` leaves progress out and keeps
+notes, warnings and errors. The other commands write no progress and take no `--quiet`
+(`summary --quiet` exits 2).
 
 ---
 
@@ -514,7 +534,9 @@ fails if a marked string appears in a field the list leaves out.
 A byte that is not UTF-8 in a path that `state`, `repos` or `who-changed` gives, or in a stderr
 message, is written as `\xNN` (`caf\xff.txt`), in JSON as in text, so the JSON holds no lone
 surrogate. A file can be named with those four characters too, so the text alone does not say which
-it was. An author name shows such a byte as U+FFFD.
+it was. An author name shows such a byte as U+FFFD. A line feed in a path is written `\x0a` in a
+stderr message, in a `--verbose` line and in the line naming a written file; in JSON it keeps the
+JSON escape.
 
 The `cannot` list states that Reveille does not measure productivity or contribution value, is not
 fit for performance review or hiring decisions, does not compute a bus factor, and does not
@@ -631,7 +653,7 @@ print dialog is set to.
 
 `reveille init` writes an annotated `reveille.toml` with every key present, commented out and
 described. The current directory must be a repository root; anywhere else it exits 2, even with
-`--output`.
+`--output`, unless it is `-o -`.
 
 ```bash
 reveille init

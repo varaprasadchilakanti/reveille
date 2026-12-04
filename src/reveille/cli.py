@@ -42,7 +42,7 @@ from reveille.exceptions import (
     ReveilleError,
 )
 from reveille.git_directory import holds_a_git_directory, is_a_linked_worktree
-from reveille.undecoded import json_text, quoted
+from reveille.undecoded import json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
 
@@ -91,6 +91,16 @@ _TERMINAL_UNSAFE: dict[int, str] = {
 }
 
 
+def _sentence(text: str) -> str:
+    """Return `text` ending in a full stop, adding one only if it has none."""
+    return text if text.endswith(".") else f"{text}."
+
+
+def _one_line(text: str) -> str:
+    r"""Return `_printable(text)` with a line feed as `\x0a`, so a path cannot start a line."""
+    return _printable(text).replace("\n", "\\x0a")
+
+
 def _printable(text: str) -> str:
     """Return `text` with terminal control characters as hexadecimal escapes, not obeyed."""
     if any("\udc80" <= ch <= "\udcff" for ch in text):
@@ -108,7 +118,7 @@ _LEVELS = {"Error: ": "error", "Warning: ": "warning", "Note: ": "note"}
 
 
 def _err(message: str) -> None:
-    """Write one message to stderr, terminal control characters escaped.
+    r"""Write one message to stderr as one line, control characters and line feeds as `\xNN`.
 
     Under `--format json` it is one line, `{"level": "error" | "warning" | "note",
     "message": ...}`; "Configuration error: " is an error, other unprefixed text a note.
@@ -126,7 +136,7 @@ def _err(message: str) -> None:
                 level, text = name, message.removeprefix(prefix)
         typer.echo(json_text({"level": level, "message": text}), err=True)
         return
-    typer.echo(_printable(message), err=True)
+    typer.echo(_one_line(message), err=True)
 
 
 def _say(text: str, *, nl: bool = True, answer: bool = True) -> None:
@@ -210,7 +220,8 @@ def _discard_stdout() -> None:
 
 _EXCLUDE_PATH_HELP = (
     "Leave a path out of every figure, relative to the repository root and matched "
-    "literally; a directory takes everything under it. Repeatable."
+    "literally; a directory takes everything under it. Repeatable. With any path "
+    "excluded, a commit that changed no file is not counted."
 )
 
 # Command-line spelling of the configuration fields a user can get wrong.
@@ -272,10 +283,15 @@ class _EscapingFormatter(logging.Formatter):
     """
 
     def format(self, record: logging.LogRecord) -> str:
-        """Format the record, then escape it."""
+        r"""Format the record, then escape it; a line feed in its message is shown as `\x0a`."""
         if record.levelno >= logging.WARNING:
-            return _printable(f"{record.levelname.capitalize()}: {record.getMessage()}")
-        return _printable(super().format(record))
+            return _one_line(f"{record.levelname.capitalize()}: {record.getMessage()}")
+        # The message alone: a traceback `--verbose` adds keeps its lines.
+        one_line = logging.makeLogRecord(
+            {**record.__dict__, "msg": record.getMessage(), "args": None}
+        )
+        one_line.msg = one_line.msg.replace("\n", "\\x0a")
+        return _printable(super().format(one_line))
 
 
 class _StderrHandler(logging.StreamHandler):  # type: ignore[type-arg]
@@ -793,12 +809,18 @@ def _refuse_what_is_not_a_file(output: Path, example: str) -> None:
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
-#: How each Reveille report begins, including those older versions wrote.
+#: How each Reveille report begins, and a text near its start: (start, marker) pairs,
+#: including those older versions wrote (0.7.0 JSON had no schema version).
 _REPORT_STARTS = {
-    "html": ("<!DOCTYPE html>", "Reveille Report</title>"),
-    "json": ('{\n  "schema_version"', '"schema_version"'),
-    "csv": ("rank,name,email,", "rank,name,email,"),
+    "html": (("<!DOCTYPE html>", "Reveille Report</title>"),),
+    "json": (
+        ('{\n  "schema_version"', '"schema_version"'),
+        ('{\n  "metadata": {', '"unique_contributors"'),
+    ),
+    "csv": (("rank,name,email,", "rank,name,email,"),),
 }
+#: Enough of a report for its marker, which follows the title `--title` sets.
+_REPORT_HEAD_BYTES = 1 << 20
 
 
 def _written_by_reveille(path: Path, output_format: str) -> bool:
@@ -810,13 +832,19 @@ def _written_by_reveille(path: Path, output_format: str) -> bool:
     try:
         descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(descriptor, "rb") as handle:
-            head = handle.read(4096).decode("utf-8", errors="replace").lstrip("\ufeff")
+            head = handle.read(_REPORT_HEAD_BYTES)
+            # Before 0.10.0, JSON was written with the platform's line ends, CRLF on Windows.
+            head_text = (
+                head.decode("utf-8", errors="replace").lstrip("\ufeff").replace("\r\n", "\n")
+            )
     except FileNotFoundError:
         return True
     except OSError:
         return False
-    start, marker = _REPORT_STARTS[output_format]
-    return head.startswith(start) and marker in head
+    return any(
+        head_text.startswith(start) and marker in head_text
+        for start, marker in _REPORT_STARTS[output_format]
+    )
 
 
 def _refuse_what_a_config_cannot_replace(output: Path, output_format: str) -> None:
@@ -843,6 +871,39 @@ def _refuse_what_a_config_cannot_replace(output: Path, output_format: str) -> No
             "replace it."
         )
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
+
+
+def _refuse_what_the_default_cannot_replace(
+    output: Path, output_format: str, *, default: bool
+) -> None:
+    """Refuse the default path when a file there is not a Reveille report.
+
+    A repository can hold its own `reveille-report.html`, committed or not; a run
+    that names no path must not replace it.
+
+    Args:
+        output: The path in effect.
+        output_format: The format to be written, which names the file replaced.
+        default: Whether `output` is the default, not a path `--output` or a
+            configuration file chose.
+
+    Raises:
+        typer.Exit: ExitCode.CANNOT_RUN if the path is refused.
+    """
+    written = output if output_format == "html" else output.with_suffix(f".{output_format}")
+    if not default or _written_by_reveille(written, output_format):
+        return
+    message = f"Error: '{written}' exists and is not a Reveille report, so the default path does"
+    if written.is_symlink():
+        # `--output` refuses a link; its target is not the file named here.
+        _err(f"{message} not replace it. It is a symbolic link; pass --output with another path.")
+    else:
+        # Absolute, not resolved: the path as the user reached it.
+        _err(
+            f"{message} not replace it. Pass --output with another path, or with "
+            f"{shell_word(str(written.absolute()))} to replace it."
+        )
+    raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
 def _in_a_git_directory(path: Path) -> bool:
@@ -898,7 +959,7 @@ def _validate_output_path(
         if not inside:
             _err(
                 f"Error: the configuration file sets an output path that resolves "
-                f"outside the repository: '{resolved}'.\n"
+                f"outside the repository: '{resolved}'. "
                 "A reveille.toml is discovered automatically from the working "
                 "directory, so it may come from a repository you do not control. "
                 "Pass --output explicitly if you intended to write here.",
@@ -1076,7 +1137,7 @@ def _run_report(report_config: ReportConfig, *, to_stdout: bool, quiet: bool = F
         _say(text, nl=not text.endswith("\n"))
         return
     for path in written:
-        _say(_printable(f"Report written to: {path}"), answer=False)
+        _say(_one_line(f"Report written to: {path}"), answer=False)
 
 
 def _apply_area_flags(
@@ -1261,7 +1322,7 @@ def generate(
             if _auto_discovered:
                 _err(
                     f"Configuration error in the auto-discovered "
-                    f"{_CONVENTIONAL_CONFIG}.\nDetail: {_describe_config_error(exc)}\n"
+                    f"{_CONVENTIONAL_CONFIG}. Detail: {_sentence(_describe_config_error(exc))} "
                     f"Correct the file, or regenerate it with: "
                     f"reveille init --force",
                 )
@@ -1317,6 +1378,11 @@ def generate(
         if _output_path_refused(check):
             _refuse_a_repository_that_cannot_be_read(merged["repo_path"])
         check()
+        _refuse_what_the_default_cannot_replace(
+            Path(merged["output_path"]),
+            str(merged.get("output_format", "html")),
+            default=output == Path("reveille-report.html") and "output_path" not in config_kwargs,
+        )
 
     try:
         report_config = ReportConfig(**merged)
@@ -1612,6 +1678,31 @@ def repos(
     )
 
 
+def _within(path: Path, root: Path) -> Path | None:
+    """Return `path` relative to `root`, resolving only the directories that lead to it.
+
+    Git takes the part of a path inside the repository as written: with `dl` a
+    link to `d`, `dl/f` is not `d/f`, and a link has its own history. The
+    topmost ancestor that resolves to the root anchors the path; the parts
+    below it are kept as written. An ancestor that cannot be resolved (a link
+    loop) does not match.
+
+    Args:
+        path: An absolute path, normalised.
+        root: The repository root, resolved.
+
+    Returns:
+        The path relative to the root, or None if no ancestor resolves to it.
+    """
+    for ancestor in (*reversed(path.parents), path):
+        try:
+            if ancestor.resolve() == root:
+                return path.relative_to(ancestor)
+        except (OSError, RuntimeError):  # RuntimeError: a link loop, before Python 3.13
+            continue
+    return None
+
+
 def _repository_path(path: str, repo: Path) -> str:
     """Turn the path given to who-changed into a repository-relative one.
 
@@ -1636,12 +1727,11 @@ def _repository_path(path: str, repo: Path) -> str:
         # Inside the repository, a relative path is relative to where it runs, as in Git.
         candidate = Path(os.path.normpath(here / candidate))
     if candidate.anchor:
-        try:
-            # Resolve the directory, not the final name: a symlink has its own history.
-            candidate = (candidate.parent.resolve() / candidate.name).relative_to(repo)
-        except ValueError as exc:
+        inside = _within(Path(os.path.normpath(candidate)), repo)
+        if inside is None:
             _err(f"Error: '{path}' is outside the repository '{repo}'.")
-            raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
+            raise typer.Exit(code=ExitCode.CANNOT_RUN)
+        candidate = inside
     if ".." in candidate.parts:
         _err(f"Error: '{path}' climbs out of the repository; give a path inside it.")
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
@@ -1704,7 +1794,7 @@ def validate(
         ),
     ] = False,
 ) -> None:
-    """Validate that the target path is a readable Git repository with at least one commit."""
+    """Check that the path is a readable Git repository whose current branch has a commit."""
     from reveille.adapters.git_reader import GitReader
 
     _configure_logging(verbose)
@@ -1717,14 +1807,15 @@ def validate(
 
     try:
         reader.read_commits(branch=None, since=None, until=None, exclude_authors=[])
-    except EmptyRepositoryError:
-        _err(f"Error: repository at '{resolved}' contains no commits.")
+    except EmptyRepositoryError as exc:
+        # The reader says whether other branches have commits, as `generate` shows.
+        _err(f"Error: {exc}")
         raise typer.Exit(code=ExitCode.NEGATIVE) from None
     except ReveilleError as exc:
         _err(f"Error: {exc}")
         raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
 
-    _say(_printable(f"Repository at {resolved} is valid."), answer=False)
+    _say(_one_line(f"Repository at {resolved} is valid."), answer=False)
 
 
 @app.command()
@@ -1756,11 +1847,12 @@ def init(
 ) -> None:
     """Scaffold an annotated reveille.toml configuration file.
 
-    Writes a configuration file to the current directory (or the path given
-    by --output; `-o -` prints it instead) with every key present and
-    commented out, showing its default. Uncomment and edit only the keys you want to override. Pass
-    --mailmap to also generate an annotated .mailmap template at the
-    repository root.
+    Run it at a repository root; anywhere else it exits 2, even with
+    --output, unless it is `-o -`, which prints the file and needs no
+    repository. Writes a configuration file there (or to the path given by
+    --output) with every key present and commented out, showing its default.
+    Uncomment and edit only the keys you want to override. Pass --mailmap to
+    also generate an annotated .mailmap template at the repository root.
     """
     from reveille.init import (
         DEFAULT_CONFIG_TEMPLATE,
@@ -1790,7 +1882,7 @@ def init(
         if mailmap:
             refuse_unreplaceable(cwd / ".mailmap", force=force)  # first: a refusal writes neither
         written_path = write_init_config(output, force=force)
-        _say(f"Configuration file written to: {written_path}", answer=False)
+        _say(_one_line(f"Configuration file written to: {written_path}"), answer=False)
     except ReveilleError as exc:
         _err(f"Error: {exc}")
         raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
@@ -1802,7 +1894,7 @@ def init(
             _err(f"Error: {exc}")
             raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
         if mailmap_result is not None:
-            _say(f".mailmap template written to: {mailmap_result}", answer=False)
+            _say(_one_line(f".mailmap template written to: {mailmap_result}"), answer=False)
         else:
             _say(".mailmap already exists; skipped.", answer=False)
 

@@ -40,7 +40,8 @@ class RepositoryActivity:
         people: Distinct non-automated identities in the window.
         automated_accounts: Distinct automated identities in the window.
         shallow: Whether only part of the history is present.
-        reason: Why the repository was not read, for "not_read".
+        reason: Why the repository was not read, for "not_read"; for "empty",
+            why commits it has were not counted, or None when it has none.
         worktree_of: For a linked worktree, the main working tree, relative to
             the directory searched, or "(a path outside the directory)".
     """
