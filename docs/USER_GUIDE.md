@@ -369,17 +369,17 @@ reveille who-changed src/parser/lexer.c --since 2026-01-01
 ```
 
 Takes a path (literal, inside the repository; relative to the current directory when you run it
-inside the repository, else to the repository's root) and the options of `summary` except
-`--exclude-path` and `--format markdown`, plus `--limit` (default 20). The answer lists the path's
-authors alphabetically, the five who changed it most recently (the people to ask first), automated
-accounts and co-authors apart, and when the path was last changed. It gives no count or date per
-person: it says who changed the code, not who did the most, knows or owns it. It reads no line
-counts. A path no commit in the window changed is a
-negative answer (exit 1), unless it is inside a submodule or a nested clone: that history is
-another repository's, so it is refused (exit 2) with the command to ask that repository. A
-submodule that is not checked out, or is in a bare repository, is found from the commit's tree and
-refused the same way. Renames are not followed: history from before a rename belongs to the old
-path.
+inside the repository, else to the repository's root; inside the repository it is read as written,
+as Git reads it, so with `dl` a link to `d`, `dl/f` is not `d/f`) and the options of `summary`
+except `--exclude-path` and `--format markdown`, plus `--limit` (default 20). The answer lists the
+path's authors alphabetically, the five who changed it most recently (the people to ask first),
+automated accounts and co-authors apart, and when the path was last changed. It gives no count or
+date per person: it says who changed the code, not who did the most, knows or owns it. It reads no
+line counts. A path no commit in the window changed is a negative answer (exit 1), unless it is
+inside a submodule or a nested clone: that history is another repository's, so it is refused (exit
+2) with the command to ask that repository. A submodule that is not checked out, or is in a bare
+repository, is found from the commit's tree and refused the same way. Renames are not followed:
+history from before a rename belongs to the old path.
 
 ### `reveille repos`
 

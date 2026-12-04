@@ -15,6 +15,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `who-changed` resolved a directory link in a path given absolute, or relative from inside the
+  repository: with `dl` a link to `d`, `dl/f` was answered as `d/f`, and a path through a link
+  leaving the repository was refused as outside it. The path inside the repository is now read as
+  written, as Git reads it and as a path relative to the root already was; `..` in an absolute
+  path is taken by name, as Git takes it.
 - The user guide now states that with any `--exclude-path`, even one that matches nothing, a
   commit that changed no file is not counted, nor an author whose only commit it was. The counts
   are unchanged.

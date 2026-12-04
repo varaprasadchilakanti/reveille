@@ -1674,6 +1674,31 @@ def repos(
     )
 
 
+def _within(path: Path, root: Path) -> Path | None:
+    """Return `path` relative to `root`, resolving only the directories that lead to it.
+
+    Git takes the part of a path inside the repository as written: with `dl` a
+    link to `d`, `dl/f` is not `d/f`, and a link has its own history. The
+    topmost ancestor that resolves to the root anchors the path; the parts
+    below it are kept as written. An ancestor that cannot be resolved (a link
+    loop) does not match.
+
+    Args:
+        path: An absolute path, normalised.
+        root: The repository root, resolved.
+
+    Returns:
+        The path relative to the root, or None if no ancestor resolves to it.
+    """
+    for ancestor in (*reversed(path.parents), path):
+        try:
+            if ancestor.resolve() == root:
+                return path.relative_to(ancestor)
+        except (OSError, RuntimeError):  # RuntimeError: a link loop, before Python 3.13
+            continue
+    return None
+
+
 def _repository_path(path: str, repo: Path) -> str:
     """Turn the path given to who-changed into a repository-relative one.
 
@@ -1698,12 +1723,11 @@ def _repository_path(path: str, repo: Path) -> str:
         # Inside the repository, a relative path is relative to where it runs, as in Git.
         candidate = Path(os.path.normpath(here / candidate))
     if candidate.anchor:
-        try:
-            # Resolve the directory, not the final name: a symlink has its own history.
-            candidate = (candidate.parent.resolve() / candidate.name).relative_to(repo)
-        except ValueError as exc:
+        inside = _within(Path(os.path.normpath(candidate)), repo)
+        if inside is None:
             _err(f"Error: '{path}' is outside the repository '{repo}'.")
-            raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
+            raise typer.Exit(code=ExitCode.CANNOT_RUN)
+        candidate = inside
     if ".." in candidate.parts:
         _err(f"Error: '{path}' climbs out of the repository; give a path inside it.")
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
