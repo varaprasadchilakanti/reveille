@@ -172,7 +172,12 @@ v0.8.0 closed five issues under that model: argument injection into `git log` al
 file overwrite, CSV formula injection, contributor forgery through separator injection into author
 fields, an output-path validation bypass combined with symlink-following writes, and an unhandled
 crash on a forged timestamp. Their regression tests are in `tests/integration/test_security.py`;
-each fails when its vulnerability is reintroduced.
+each fails when its vulnerability is reintroduced. The timestamp fix covered the history read
+that `generate` and `summary` use. In 0.10.0, `state` still stopped with an unhandled error when
+any branch's last commit carried a time after the year 9999 or before 1970, and `brief` did on a
+commit after 9999 in the range it reads; nothing was written or sent. The next release fixes both
+(CHANGELOG, Unreleased, Security), with tests in
+`tests/integration/test_dates_at_the_ends_of_the_calendar.py`.
 
 v0.9.0 closed eleven more, each with a test that fails without the fix:
 
