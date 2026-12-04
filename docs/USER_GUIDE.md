@@ -176,15 +176,18 @@ Accounts with `[bot]` in the name or address are already kept out of the people 
 
 ### `--exclude-path`
 
-Leaves a file or directory out of every figure: commits, lines, hotspots, file types and areas.
-The path is relative to the repository root, whichever directory you run from, and matched
-literally: `*.md` is a file of that name, not a pattern, and a space at either end is part of the
-path. A directory takes everything under it. A
-commit that changed only excluded paths is not counted; one that also changed something else is
-counted, without the excluded lines. A path no commit on the branch ever changed is reported on
-stderr (usually a typo). The paths are stated in the report header, the summary and the JSON
-`provenance.filters.exclude_paths`. `generate`, `summary` and `brief` accept it; in
-`reveille.toml`, which only `generate` reads, it is `[filters] exclude_paths`.
+Leaves a file or directory out of every figure: commits, lines, hotspots, file types and areas. The
+path is relative to the repository root, whichever directory you run from, and matched literally:
+`*.md` is a file of that name, not a pattern, and a space at either end is part of the path. A
+directory takes everything under it. A commit that changed only excluded paths is not counted; one
+that also changed something else is counted, without the excluded lines. With any path excluded, a
+commit that changed no file (`git commit --allow-empty`) is not counted either, nor its author if
+that was their only commit, and every figure is computed without it, the first and last commit
+dates and co-author credits included: Git selects the commits by the files they changed. A path no
+commit on the branch ever changed is reported on stderr (usually a typo). The paths are stated in
+the report header, the summary and the JSON `provenance.filters.exclude_paths`. `generate`,
+`summary` and `brief` accept it; in `reveille.toml`, which only `generate` reads, it is `[filters]
+exclude_paths`.
 
 ```bash
 reveille generate --exclude-path vendor --exclude-path docs/generated

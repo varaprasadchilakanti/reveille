@@ -15,6 +15,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- The user guide now states that with any `--exclude-path`, even one that matches nothing, a
+  commit that changed no file is not counted, nor an author whose only commit it was. The counts
+  are unchanged.
 - `validate` on a new orphan branch said the repository "contains no commits" while other
   branches had some. It still exits 1, as `generate` does there, and now names a branch that has
   commits.
