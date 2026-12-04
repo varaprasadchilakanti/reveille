@@ -15,6 +15,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
+  U+061C) in a name as an escape, such as `\u200f`, as they show every direction control, since
+  an obeyed one can reorder what follows it; JSON keeps the mark. The 0.10.0 notes named only
+  remotes, branches and addresses for HTML and CSV.
 - `repos` called a repository `empty`, with nothing said, when it had commits and none was
   counted. Its row now gives the reason when HEAD names a branch with no commits while a branch or
   tag has some (a mirror whose default branch was renamed), or every commit is dated after a window
