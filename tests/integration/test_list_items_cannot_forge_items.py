@@ -58,7 +58,18 @@ def test_an_author_name_with_a_comma_is_one_item(repo: Path) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["x, y.txt", "p and 3 more.txt", "end. Next.txt", "ends.", "'opens", "and 3 more", "a; b"],
+    [
+        "x, y.txt",
+        "p and 3 more.txt",
+        "end. Next.txt",
+        pytest.param(
+            "ends.",
+            marks=pytest.mark.skipif(os.name == "nt", reason="Windows drops a trailing dot"),
+        ),
+        "'opens",
+        "and 3 more",
+        "a; b",
+    ],
 )
 def test_a_file_name_with_list_punctuation_is_one_item(repo: Path, name: str) -> None:
     (repo / name).write_text("u", encoding="utf-8")

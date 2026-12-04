@@ -37,6 +37,17 @@ def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> str:
     ).stdout.strip()
 
 
+def _git_stdin(cwd: Path, data: str, *args: str) -> str:
+    """Pass `data` as bytes: text mode on Windows turns each LF into CRLF."""
+    return (
+        subprocess.run(
+            ["git", *args], cwd=cwd, input=data.encode(), capture_output=True, check=True
+        )
+        .stdout.decode()
+        .strip()
+    )
+
+
 def _with_a_commit(path: Path, date: str | None = None) -> Path:
     path.mkdir(parents=True)
     _git(path, "init", "-q", "-b", "main")
@@ -50,31 +61,18 @@ def _with_a_commit(path: Path, date: str | None = None) -> Path:
 def _with_an_undatable_commit(path: Path) -> Path:
     path.mkdir(parents=True)
     _git(path, "init", "-q", "-b", "main")
-    blob = subprocess.run(
-        ["git", "hash-object", "-w", "--stdin"],
-        cwd=path,
-        input="f\n",
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    tree = subprocess.run(
-        ["git", "mktree"],
-        cwd=path,
-        input=f"100644 blob {blob}\tf\n",
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+    blob = _git_stdin(path, "f\n", "hash-object", "-w", "--stdin")
+    tree = _git_stdin(path, f"100644 blob {blob}\tf\n", "mktree")
     stamp = "99999999999999 +0000"
-    commit = subprocess.run(
-        ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
-        cwd=path,
-        input=f"tree {tree}\nauthor A <a@e.test> {stamp}\ncommitter A <a@e.test> {stamp}\n\nc\n",
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+    commit = _git_stdin(
+        path,
+        f"tree {tree}\nauthor A <a@e.test> {stamp}\ncommitter A <a@e.test> {stamp}\n\nc\n",
+        "hash-object",
+        "-t",
+        "commit",
+        "-w",
+        "--stdin",
+    )
     _git(path, "update-ref", "refs/heads/main", commit)
     return path
 
@@ -189,17 +187,18 @@ def test_an_undatable_commit_beside_an_older_one_leaves_the_row_dormant(tmp_path
     path = _with_a_commit(tmp_path / "ws" / "old", "2020-01-01T00:00:00+00:00")
     blob = _git(path, "rev-parse", "HEAD^{tree}")
     stamp = "99999999999999 +0000"
-    commit = subprocess.run(
-        ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
-        cwd=path,
-        input=(
+    commit = _git_stdin(
+        path,
+        (
             f"tree {blob}\nparent {_git(path, 'rev-parse', 'HEAD')}\n"
             f"author A <a@e.test> {stamp}\ncommitter A <a@e.test> {stamp}\n\nc\n"
         ),
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+        "hash-object",
+        "-t",
+        "commit",
+        "-w",
+        "--stdin",
+    )
     _git(path, "update-ref", "refs/heads/main", commit)
 
     code, rows = _repos(tmp_path / "ws")
