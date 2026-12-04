@@ -197,7 +197,8 @@ ships in `src/reveille/vendor/` with a pin record of what it carries
 ([ADR 0027](adr/0027-the-report-embeds-a-pinned-cartesian-bundle.md)). That is code from 71
 packages under the MIT, ISC, BSD-3-Clause and Zlib licences. The report carries notices for 84
 package versions, traced from the plotly.js source: every package in the bundle, and 13 versions
-the trace reached that esbuild left out. MIT requires "the
+the trace reached that esbuild left out. One of the 84, `sax` 1.6.1, is under BlueOak-1.0.0, so
+the notices cover five licences. MIT requires "the
 above copyright notice and this permission notice" in "all copies or substantial portions of the
 Software", and BSD-3-Clause that "Redistributions in binary form must reproduce the above
 copyright notice, this list of conditions and the following disclaimer". A report is a copy, so

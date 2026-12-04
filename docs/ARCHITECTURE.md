@@ -44,7 +44,7 @@ Dependencies point inward.
 | `domain/` | stdlib, `config.py` | GitPython, Plotly, Jinja2, Typer |
 | `adapters/` | stdlib, `domain/`, `exceptions.py`, `git_directory.py`, `nofollow.py`, `replacing.py`, `undecoded.py`, `__version__`, its own framework | `services/`, `cli.py` |
 | `services/` | `domain/`, `adapters/`, `config.py`, `exceptions.py`, `undecoded.py`, `__version__` | Typer, GitPython, Plotly, Jinja2 |
-| `cli.py` | `services/`, `config.py`, `exceptions.py`, `git_directory.py`, `undecoded.py`, `capabilities.py`, `agent_guide.py`, `init.py`, `domain/models.py` (`ProgressEvent`), `domain/repositories.py` (`MAX_SEARCH_DEPTH`), and `adapters/git_reader.py` inside a function (`validate`, the repository root) | GitPython, Plotly, Jinja2 |
+| `cli.py` | `services/`, `config.py`, `exceptions.py`, `git_directory.py`, `undecoded.py`, `capabilities.py`, `agent_guide.py`, `init.py`, `domain/models.py` (`ProgressEvent`), `domain/repositories.py` (`MAX_SEARCH_DEPTH`), and `adapters/git_reader.py` inside a function (finding the repository root, opening a repository before `generate` and `who-changed` read it, `validate`) | GitPython, Plotly, Jinja2 |
 
 Framework ownership is exclusive: `adapters/git_reader.py` is the only module that imports
 GitPython, `adapters/renderer.py` the only one that imports Plotly or Jinja2, `cli.py` the only one

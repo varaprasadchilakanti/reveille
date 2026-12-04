@@ -199,3 +199,31 @@ class TestDependencyRule:
         loaded = _top_level_imports("reveille")
         offenders = sorted(loaded & _IO_AND_PRESENTATION)
         assert not offenders, f"importing reveille pulls in {offenders}"
+
+
+@pytest.mark.unit
+def test_cli_opens_the_git_reader_only_in_the_functions_architecture_names() -> None:
+    """docs/ARCHITECTURE.md: `cli.py` imports `adapters/git_reader.py` inside four functions."""
+    import ast
+
+    tree = ast.parse((_SOURCE_ROOT / "cli.py").read_text(encoding="utf-8"))
+    at_top = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.module == "reveille.adapters.git_reader"
+    ]
+    inside = {
+        function.name
+        for function in ast.walk(tree)
+        if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for node in ast.walk(function)
+        if isinstance(node, ast.ImportFrom) and node.module == "reveille.adapters.git_reader"
+    }
+
+    assert at_top == []
+    assert inside == {
+        "_root",
+        "_refuse_a_repository_that_cannot_be_read",
+        "who_changed",
+        "validate",
+    }
