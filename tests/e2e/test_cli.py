@@ -927,11 +927,11 @@ class TestInitCommand:
         assert "Configuration file written to" in result.output
 
     def test_exits_nonzero_when_file_exists_without_force(self, init_cwd: Path) -> None:
-        """Non-zero exit when target exists and --force is absent."""
+        """Exit 2 when target exists and --force is absent."""
         dest = init_cwd / "reveille.toml"
         dest.write_text("existing", encoding="utf-8")
         result = runner.invoke(app, ["init", "--output", str(dest)])
-        assert result.exit_code != 0
+        assert result.exit_code == ExitCode.CANNOT_RUN
         assert dest.read_text(encoding="utf-8") == "existing"
 
     def test_force_flag_overwrites_existing_file(self, init_cwd: Path) -> None:
