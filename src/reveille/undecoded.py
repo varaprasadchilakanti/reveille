@@ -57,26 +57,25 @@ def json_text(document: Any, **options: Any) -> str:
     return json.dumps(as_escapes(document), **options) if "\\ud" in text else text
 
 
-#: The code points text output shows as an escape: controls but tab, the direction
-#: marks and the characters that show as nothing. The CLI's and the renderer's
-#: tables hold the same set; a unit test keeps them equal.
+#: The code points text output shows as an escape, the one list the CLI's and the
+#: renderer's tables are built from. Tab stays; each output writes a line feed its own
+#: way, and the renderer a carriage return too. A table rather than a regex range,
+#: which CodeQL flags (py/overly-large-range).
 SHOWN_ESCAPED = frozenset(
-    (
-        *range(0x09),
-        *range(0x0A, 0x20),
-        *range(0x7F, 0xA0),
-        0x061C,
-        0x200B,
-        0x200E,
-        0x200F,
-        0x2028,
-        0x2029,
-        *range(0x202A, 0x202F),
-        *range(0x2060, 0x2065),
-        *range(0x2066, 0x206A),
-        0xFEFF,
-        *range(0xE0000, 0xE0080),
+    code
+    for block in (
+        range(0x00, 0x09),  # C0 controls before tab
+        range(0x0A, 0x20),  # C0 controls from line feed, CR and ESC among them
+        range(0x7F, 0xA0),  # DEL and the C1 controls
+        (0x061C, 0x200E, 0x200F),  # ALM, LRM, RLM: implicit direction marks
+        (0x2028, 0x2029),  # line and paragraph separators: a line break to many readers
+        range(0x202A, 0x202F),  # LRE, RLE, PDF, LRO, RLO: embeddings and overrides
+        range(0x2066, 0x206A),  # LRI, RLI, FSI, PDI: direction isolates
+        (0x200B, 0xFEFF),  # zero-width space and byte order mark: show as nothing
+        range(0x2060, 0x2065),  # word joiner and invisible operators
+        range(0xE0000, 0xE0080),  # tag characters: ASCII a model reads and a person cannot see
     )
+    for code in block
 )
 
 

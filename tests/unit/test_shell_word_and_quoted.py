@@ -73,8 +73,18 @@ def test_the_characters_quoted_are_those_text_output_escapes() -> None:
     from reveille.adapters.renderer import _UNSHOWABLE
     from reveille.cli import _TERMINAL_UNSAFE
 
-    # Text output writes a line feed `\n` (renderer) or `\x0a` (CLI), outside the tables.
-    assert set(_UNSHOWABLE) | set(_TERMINAL_UNSAFE) | {0x0A} == SHOWN_ESCAPED
+    # Each table on its own: a code point missing from one is not hidden by the other.
+    # The renderer writes CR and LF as `\r` and `\n` before its table; the CLI writes
+    # LF as `\x0a` in `_one_line` and keeps it in a message.
+    assert set(_UNSHOWABLE) == SHOWN_ESCAPED - {0x0A, 0x0D}
+    assert set(_TERMINAL_UNSAFE) == SHOWN_ESCAPED - {0x0A}
+
+
+def test_the_chart_label_escapes_are_text_output_escapes() -> None:
+    """A chart label escapes direction controls and invisibles, a part of the one set."""
+    from reveille.adapters.renderer import _DIRECTION_CONTROLS, _INVISIBLE
+
+    assert set(_DIRECTION_CONTROLS) | set(_INVISIBLE) <= SHOWN_ESCAPED
 
 
 @pytest.mark.parametrize(

@@ -42,7 +42,7 @@ from reveille.exceptions import (
     ReveilleError,
 )
 from reveille.git_directory import holds_a_git_directory, is_a_linked_worktree
-from reveille.undecoded import json_text, quoted, shell_word
+from reveille.undecoded import SHOWN_ESCAPED, json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
 
@@ -69,25 +69,13 @@ class ExitCode(enum.IntEnum):
 
 
 # Terminal control characters, escaped because an untrusted reveille.toml value
-# could otherwise erase the warning about it. A table rather than a regex range,
-# which CodeQL flags (py/overly-large-range).
+# could otherwise erase the warning about it. A line feed stays: a message may span
+# lines, and `_one_line` escapes it where it must not.
 _TERMINAL_UNSAFE: dict[int, str] = {
     code: f"\\x{code:02x}"
     if code < 0x100
     else (f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}")
-    for block in (
-        range(0x00, 0x09),  # C0 controls before tab
-        range(0x0B, 0x20),  # C0 controls after newline, CR and ESC among them
-        range(0x7F, 0xA0),  # DEL and the C1 controls
-        (0x061C, 0x200E, 0x200F),  # ALM, LRM, RLM: implicit direction marks
-        (0x2028, 0x2029),  # line and paragraph separators: a line break to many readers
-        range(0x202A, 0x202F),  # LRE, RLE, PDF, LRO, RLO: embeddings and overrides
-        range(0x2066, 0x206A),  # LRI, RLI, FSI, PDI: direction isolates
-        (0x200B, 0xFEFF),  # zero-width space and byte order mark: show as nothing
-        range(0x2060, 0x2065),  # word joiner and invisible operators
-        range(0xE0000, 0xE0080),  # tag characters: ASCII a model reads and a person cannot see
-    )
-    for code in block
+    for code in SHOWN_ESCAPED - {0x0A}
 }
 
 
