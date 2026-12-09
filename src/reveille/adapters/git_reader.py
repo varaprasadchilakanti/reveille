@@ -1033,6 +1033,7 @@ class GitReader:
         self.unmatched_path_exclusions = ()
 
         rev = self._walked_revision(branch)
+        counts_lines = line_counts and not name_status
 
         # The range end is the branch; exclusions still reach its whole history (ADR 0020).
         walk = f"{from_commit}..{rev}" if from_commit is not None else rev
@@ -1041,7 +1042,7 @@ class GitReader:
             since,
             until,
             self._supports_since_as_filter(),
-            line_counts=line_counts and not name_status,
+            line_counts=counts_lines,
             path=path,
             name_status=name_status,
             exclude_paths=exclude_paths,
@@ -1052,12 +1053,12 @@ class GitReader:
         if branch is None and not self._head_is_born():
             raise EmptyRepositoryError(self.no_commits_reason())
 
-        self._refuse_attribute_files_that_block(counts_lines=line_counts and not name_status)
+        self._refuse_attribute_files_that_block(counts_lines=counts_lines)
         _logger.debug("git log %s", " ".join(log_args))
         authentic_order = self._listed_commits(rev, rev_list_args)
         # Started before the queries below, so Git writes both logs while they run;
         # the co-author read covers the same selection (ADR 0014).
-        stream = self._history_stream(listed_args, authentic_order)
+        stream = self._history_stream(listed_args, authentic_order, in_chunks=counts_lines)
         trailers: _LogStream | None = None
         try:
             trailers = self._trailer_stream(log_args, co_authors)
@@ -1541,7 +1542,9 @@ class GitReader:
             ) from exc
         return authentic_order
 
-    def _history_stream(self, args: list[str], shas: Sequence[str]) -> _ChunkedLog:
+    def _history_stream(
+        self, args: list[str], shas: Sequence[str], *, in_chunks: bool
+    ) -> _ChunkedLog:
         """Start the main read: `git log` over the listed commits, in chunks.
 
         Line counts are most of the read's time and each commit's diff is
@@ -1552,11 +1555,12 @@ class GitReader:
         Args:
             args: The listed-commit arguments `_build_log_args` gives.
             shas: The commits `rev-list` listed, in log order.
+            in_chunks: Whether the read counts lines, so is worth splitting.
 
         Returns:
             The read, its first processes started.
         """
-        workers = _history_workers() if "--numstat" in args else 1
+        workers = _history_workers() if in_chunks else 1
         size = max(_MIN_HISTORY_CHUNK, -(-len(shas) // (workers * _CHUNKS_PER_WORKER)))
         if workers == 1:
             size = max(size, len(shas))
