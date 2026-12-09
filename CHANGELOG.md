@@ -101,6 +101,9 @@ before 0.8.0 predate the convention and are left as they were released.
   note was missing in a linked worktree of a bare repository whose path ends in U+2028.
 - A GitHub no-reply address followed by U+2028 was taken for that account's address, so the
   account's other commits were shown under it.
+- `filelock`, a dependency of `virtualenv` that was never in the wheel, was 4.2.10 in the
+  development lock and 4.2.5 in the pins of CI's pre-commit job; OSV lists 30 advisories for
+  each. Both are now 4.3.2.
 
 ### Changed
 
