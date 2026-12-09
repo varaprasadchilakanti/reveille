@@ -1370,23 +1370,25 @@ class GitReader:
         return None
 
     def no_commits_reason(self) -> str:
-        """Say why an unborn HEAD gives nothing to read, naming branches that have commits.
+        """Say why an unborn HEAD gives nothing to read, naming a branch or tag with commits.
 
-        A new orphan branch is unborn while the repository's other branches are not.
+        A new orphan branch is unborn while the repository's other branches are not,
+        and a mirror's commits may be held by tags alone.
 
         Returns:
             One or two sentences.
         """
-        other = str(self._git().for_each_ref("--count=1", "--format=%(refname)", "refs/heads"))
-        if not other:
+        other = self._ref_with_commits()
+        if other is None:
             return (
                 f"Repository at '{self._repo_path}' contains no commits. "
                 "There is nothing to read until the first commit is made."
             )
-        example = shell_word(other.removeprefix("refs/heads/"))
+        kind, name = other
+        holders = "other branches" if kind == "branch" else "tags"
         return (
             f"The current branch '{self._resolve_active_branch()}' has no commits yet; "
-            f"other branches do. Name one, for example --branch {example}."
+            f"{holders} do. Name one, for example --branch {shell_word(name)}."
         )
 
     def commits_on_another_branch(self) -> str | None:
@@ -1400,13 +1402,37 @@ class GitReader:
         """
         if self._head_is_born():
             return None
-        for kind, prefix in (("branch", "refs/heads/"), ("tag", "refs/tags/")):
-            other = str(self._git().for_each_ref("--count=1", "--format=%(refname)", prefix))
-            if other:
-                return (
-                    f"HEAD names '{self._resolve_active_branch()}', which has no commits; "
-                    f"{kind} '{other.removeprefix(prefix)}' has some"
-                )
+        other = self._ref_with_commits()
+        if other is None:
+            return None
+        kind, name = other
+        return (
+            f"HEAD names '{self._resolve_active_branch()}', which has no commits; "
+            f"{kind} '{name}' has some"
+        )
+
+    def _ref_with_commits(self) -> tuple[str, str] | None:
+        """Return a branch with commits, else a tag on a commit, as its kind and short name.
+
+        A tag may name a tree or a blob, which `--branch` cannot read.
+
+        Returns:
+            `("branch", name)` or `("tag", name)`, or None when neither exists.
+        """
+        branch = str(self._git().for_each_ref("--count=1", "--format=%(refname)", "refs/heads"))
+        if branch:
+            return "branch", branch.removeprefix("refs/heads/")
+        tags = str(
+            self._git().for_each_ref(
+                "--format=%(objecttype)%00%(*objecttype)%00%(refname)", "refs/tags"
+            )
+        )
+        for line in filter(None, tags.split("\n")):
+            kind, peeled, name = line.split("\0", 2)
+            # `*objecttype` is empty for a lightweight tag, else the type its chain of
+            # tags ends at (measured with Git 2.56); a tag that ends at no commit is skipped.
+            if (peeled or kind) == "commit":
+                return "tag", name.removeprefix("refs/tags/")
         return None
 
     def _resolve_active_branch(self) -> str:
