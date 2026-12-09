@@ -17,9 +17,8 @@ import stat
 from pathlib import Path
 
 from reveille.git_directory import (
-    holds_a_git_directory,
     holds_a_git_directory_open,
-    is_a_linked_worktree,
+    in_a_git_directory,
     is_a_linked_worktree_open,
 )
 
@@ -60,13 +59,13 @@ def write_replacing(path: Path, text: str, *, encoding: str) -> None:
             temporary file.
     """
     if not _DIRECTORY_DESCRIPTORS:  # Windows
-        if _in_a_git_directory_by_path(path.parent):
+        if in_a_git_directory(path.parent):
             raise OSError(errno.EPERM, "inside a Git directory", str(path))
         _write_in(None, path, path.with_name(_temporary_name(path)), text, encoding)
         return
     directory = os.open(path.parent, _SEARCH_ONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        if _in_a_git_directory(directory):
+        if _in_an_open_git_directory(directory):
             raise OSError(errno.EPERM, "inside a Git directory", str(path))
         _write_in(directory, Path(path.name), Path(_temporary_name(path)), text, encoding)
     finally:
@@ -118,27 +117,7 @@ def _write_in(directory: int | None, name: Path, temporary: Path, text: str, enc
         raise
 
 
-def _in_a_git_directory_by_path(directory: Path) -> bool:
-    """Return whether `directory`, or one above it, is a Git directory, by path.
-
-    For Windows, where directories cannot be held open; a directory renamed
-    during the walk is not seen.
-
-    Args:
-        directory: A resolved directory.
-
-    Returns:
-        True when it, or a directory above it, is one.
-    """
-    for current in (directory, *directory.parents):
-        if holds_a_git_directory(current):
-            return True
-        if is_a_linked_worktree(current):
-            return False  # a checkout, though Git may keep it inside its directory
-    return False
-
-
-def _in_a_git_directory(directory: int) -> bool:
+def _in_an_open_git_directory(directory: int) -> bool:
     """Return whether the open `directory`, or one above it, is a Git directory.
 
     As Git judges one (`reveille.git_directory`), stopping at the root of a

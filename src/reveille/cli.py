@@ -41,7 +41,7 @@ from reveille.exceptions import (
     NoRepositoryReadError,
     ReveilleError,
 )
-from reveille.git_directory import holds_a_git_directory, is_a_linked_worktree
+from reveille.git_directory import holds_a_git_directory, in_a_git_directory, is_a_linked_worktree
 from reveille.undecoded import SHOWN_ESCAPED, json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
@@ -894,21 +894,6 @@ def _refuse_what_the_default_cannot_replace(
     raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
-def _in_a_git_directory(path: Path) -> bool:
-    """Return whether a directory above resolved `path` is any repository's Git directory.
-
-    Told by its files, as Git does: a bare repository's has no `.git` in its name,
-    and need not be the one read. The walk stops at a linked worktree's root,
-    whose files are a checkout even when Git keeps it inside its directory.
-    """
-    for parent in path.parents:
-        if holds_a_git_directory(parent):
-            return True
-        if is_a_linked_worktree(parent):
-            return False
-    return False
-
-
 def _linked_worktree_of(path: Path) -> Path | None:
     """Return the root of the linked worktree a resolved `path` is in, or None."""
     return next((parent for parent in path.parents if is_a_linked_worktree(parent)), None)
@@ -965,7 +950,7 @@ def _validate_output_path(
     if (
         inside_git_dir
         or any(part.casefold() == ".git" for part in (*output.parts, *output.resolve().parts))
-        or _in_a_git_directory(output.resolve())
+        or in_a_git_directory(output.resolve().parent)
     ):
         _err(
             f"Error: output path '{output}' is inside a Git directory. Reveille does "

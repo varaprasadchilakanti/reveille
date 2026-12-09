@@ -72,6 +72,29 @@ def is_a_linked_worktree(directory: Path) -> bool:
     return stat.S_ISREG(dot_git.st_mode) and _same(dot_git, linked)
 
 
+def in_a_git_directory(directory: Path) -> bool:
+    """Return whether `directory`, or one above it, is any repository's Git directory.
+
+    Told by its files, as Git does: a bare repository's has no `.git` in its name,
+    and need not be the one read. The walk stops at a linked worktree's root,
+    whose files are a checkout even when Git keeps it inside its directory. By
+    path, so a directory renamed during the walk is not seen; `reveille.replacing`
+    walks open directories where it can.
+
+    Args:
+        directory: A resolved directory.
+
+    Returns:
+        True when it, or a directory above it, is one.
+    """
+    for current in (directory, *directory.parents):
+        if holds_a_git_directory(current):
+            return True
+        if is_a_linked_worktree(current):
+            return False
+    return False
+
+
 def is_a_linked_worktree_open(directory: int) -> bool:
     """Return whether the open `directory` is the root of a linked worktree that links back.
 
