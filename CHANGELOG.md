@@ -15,6 +15,8 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `brief` whose every commit since its start is dated after today said only "No commits since";
+  it now says how many are dated after today and to pass `--until`, as the `repos` row does.
 - `init --help` now says it runs at a repository root and exits 2 elsewhere, even with `--output`,
   except `-o -`. The user guide now says only `generate` writes progress and takes `--quiet`.
 - Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
