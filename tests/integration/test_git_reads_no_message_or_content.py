@@ -246,6 +246,8 @@ def recorded(tmp_path_factory: pytest.TempPathFactory) -> list[dict[str, object]
     git("notes", "add", "-m", "NOTE-MARKER")
     (repo / "src" / "a.txt").write_text("2\n", encoding="utf-8")
     git("commit", "-qam", "SECOND-SUBJECT-MARKER")
+    # An empty commit: with a path excluded it is found and read by hash.
+    git("commit", "-q", "--allow-empty", "-m", "EMPTY-MARKER\n\nCo-authored-by: Bo <bo@e.test>")
     # A repository quiet for years: `repos` asks only for its last commit's date.
     old = root / "repos" / "old"
     old.mkdir()
@@ -315,7 +317,13 @@ def recorded(tmp_path_factory: pytest.TempPathFactory) -> list[dict[str, object]
     for written in ("r.html", "r.json", "r.csv"):
         outputs.append((root / written).read_text(encoding="utf-8"))
     for text in outputs:
-        for marker in ("SUBJECT-MARKER", "BODY-MARKER", "NOTE-MARKER", "OLD-MARKER"):
+        for marker in (
+            "SUBJECT-MARKER",
+            "BODY-MARKER",
+            "NOTE-MARKER",
+            "OLD-MARKER",
+            "EMPTY-MARKER",
+        ):
             assert marker not in text
     return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
 

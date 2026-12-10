@@ -1062,12 +1062,21 @@ class GitReader:
         trailers: _LogStream | None = None
         try:
             trailers = self._trailer_stream(log_args, co_authors)
+            # An empty commit changed no excluded path, and no path a read asks about.
+            empty_shas, empty_records, log_order = (
+                self._commits_changing_no_file(walk, since, until)
+                if exclude_paths and path is None
+                else ([], [], [])
+            )
             records, mailmap, requests, reached = self._read_alongside(stream, rev, exclude_authors)
             co_author_records = self._trailer_records(trailers)
         finally:
             stream.close()
             if trailers is not None:
                 trailers.close()
+        records.extend(empty_records)
+        authentic_order.extend(empty_shas)
+        co_author_records = self._with_trailers_of(co_author_records, empty_shas)
         # One string per hash, shared by every structure that names it.
         canonical = {sha: sha for sha in authentic_order}
         authentic_shas = canonical.keys()
@@ -1177,7 +1186,9 @@ class GitReader:
         _logger.debug(
             "read %d commits from %s (%d git log records)", len(commits), rev, record_count
         )
-        return sorted(commits, key=lambda c: c.timestamp, reverse=True)
+        # Commits of one time stay in log order, as without the pathspec.
+        place = {sha: i for i, sha in enumerate(log_order)}
+        return sorted(commits, key=lambda c: (c.timestamp, -place.get(c.sha, 0)), reverse=True)
 
     def aggregate_contributor_stats(
         self,
@@ -1542,6 +1553,51 @@ class GitReader:
             ) from exc
         return authentic_order
 
+    def _commits_changing_no_file(
+        self, walk: str, since: datetime.date | None, until: datetime.date | None
+    ) -> tuple[list[str], list[bytes], list[str]]:
+        """Return the commits in the window that changed no file, and their records.
+
+        Git selects commits by the paths they changed, so an `--exclude-path`
+        pathspec drops an empty commit with the excluded ones. Git lists them as
+        the window's commits less those that changed any path at all.
+
+        Args:
+            walk: The revision or range read.
+            since: Inclusive start of the window, if any.
+            until: Inclusive end of the window, if any.
+
+        Returns:
+            Their hashes, in log order; their records as the main read gives
+            them, none with a file block; and every hash in the window in log
+            order, to place them where a read without the pathspec would. All
+            three are empty when there are none.
+
+        Raises:
+            RepositoryError: If Git cannot list or read them.
+        """
+        _, every_args, listed_args = _build_log_args(
+            walk, since, until, self._supports_since_as_filter(), name_status=True
+        )
+        try:
+            every = str(self._git().rev_list(*every_args)).split("\n")
+            # A commit whose tree equals its parent's changed no path, so is left out.
+            touching = str(self._git().rev_list("--full-history", *every_args, ":(top)"))
+            changed = set(touching.split("\n"))
+            empty = [sha for sha in every if sha and sha not in changed]
+            if not empty:
+                return [], [], []
+            read = _LogStream(self._git().log(*listed_args, as_process=True, istream=_PIPE))
+            try:
+                read.feed("".join(f"{sha}\n" for sha in empty).encode("ascii"))
+                return empty, read.raw_records(), every
+            finally:
+                read.close()
+        except GitCommandError as exc:
+            raise RepositoryError(
+                f"Git could not list the commits on '{walk}': {_git_error(exc)}"
+            ) from exc
+
     def _history_stream(
         self, args: list[str], shas: Sequence[str], *, in_chunks: bool
     ) -> _ChunkedLog:
@@ -1771,6 +1827,40 @@ class GitReader:
             self._git().log("-z", _TRAILER_FORMAT, *_selection(log_args), as_process=True),
             separator=b"\0",
         )
+
+    def _with_trailers_of(
+        self, records: list[str] | GitCommandError | None, shas: list[str]
+    ) -> list[str] | GitCommandError | None:
+        """Append the co-author records of `shas`, which the main selection left out.
+
+        Args:
+            records: The co-author read's records, its failure, or None when not read.
+            shas: The commits to add, in the order they follow the selection;
+                with none, nothing is read.
+
+        Returns:
+            The records, then those of `shas` in their order; Git's failure if
+            either read failed; None when co-authors are not read.
+        """
+        if not shas or not isinstance(records, list):
+            return records
+        read = _LogStream(
+            self._git().log(
+                "-z",
+                _TRAILER_FORMAT,
+                "--no-walk=unsorted",
+                "--stdin",
+                as_process=True,
+                istream=_PIPE,
+            ),
+            separator=b"\0",
+        )
+        try:
+            read.feed("".join(f"{sha}\n" for sha in shas).encode("ascii"))
+            added = self._trailer_records(read)
+        finally:
+            read.close()
+        return added if isinstance(added, GitCommandError) else [*records, *(added or [])]
 
     def _trailer_records(self, trailers: _LogStream | None) -> list[str] | GitCommandError | None:
         """Take the co-author read: one record per commit, its hash and trailer values.

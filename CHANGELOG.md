@@ -15,10 +15,8 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
-- The `--exclude-path` help now says a commit that changed no file is not counted once a path is
-  excluded, as the user guide does. `init --help` now says it runs at a repository root and exits
-  2 elsewhere, even with `--output`, except `-o -`. The user guide now says only `generate` writes
-  progress and takes `--quiet`.
+- `init --help` now says it runs at a repository root and exits 2 elsewhere, even with `--output`,
+  except `-o -`. The user guide now says only `generate` writes progress and takes `--quiet`.
 - Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
   U+061C) in a name as an escape, such as `\u200f`, as they show every direction control, since
   an obeyed one can reorder what follows it; JSON keeps the mark. The 0.10.0 notes named only
@@ -34,9 +32,11 @@ before 0.8.0 predate the convention and are left as they were released.
   leaving the repository was refused as outside it. The path inside the repository is now read as
   written, as Git reads it and as a path relative to the root already was; `..` in an absolute
   path is taken by name, as Git takes it.
-- The user guide now states that with any `--exclude-path`, even one that matches nothing, a
-  commit that changed no file is not counted, nor an author whose only commit it was. The counts
-  are unchanged.
+- With any `--exclude-path`, even one that matched nothing, a commit that changed no file
+  (`git commit --allow-empty`) was not counted, nor an author whose only commit it was, and the
+  first and last commit dates and co-author credits were computed without it (0.10.x is affected).
+  It is now counted, as without the option. With a path excluded, finding such commits adds two
+  Git listings, and a read of those found.
 - `validate` on a new orphan branch said the repository "contains no commits" while other
   branches had some. It still exits 1, as `generate` does there, and now names a branch that has
   commits.

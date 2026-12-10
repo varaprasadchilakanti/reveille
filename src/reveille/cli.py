@@ -208,8 +208,8 @@ def _discard_stdout() -> None:
 
 _EXCLUDE_PATH_HELP = (
     "Leave a path out of every figure, relative to the repository root and matched "
-    "literally; a directory takes everything under it. Repeatable. With any path "
-    "excluded, a commit that changed no file is not counted."
+    "literally; a directory takes everything under it. Repeatable. A commit that "
+    "changed only excluded paths is not counted."
 )
 
 # Command-line spelling of the configuration fields a user can get wrong.
