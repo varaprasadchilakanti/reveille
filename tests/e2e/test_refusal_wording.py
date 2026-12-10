@@ -235,23 +235,39 @@ def test_a_thread_other_than_the_main_one_installs_no_handler(
     not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root reads any directory"
 )
 def test_an_unreadable_directory_above_the_output_is_passed_over(tmp_path: Path) -> None:
-    from reveille import cli
+    from reveille.git_directory import in_a_git_directory
 
     locked = tmp_path / "locked"
     (locked / "inner").mkdir(parents=True)
     locked.chmod(0o000)
     try:
-        assert cli._in_a_git_directory(locked / "inner" / "r.html") is False
+        assert in_a_git_directory(locked / "inner") is False
     finally:
         locked.chmod(0o700)
 
 
 def test_a_path_below_a_directory_shaped_as_a_git_directory_is_inside_one(tmp_path: Path) -> None:
-    from reveille import cli
+    from reveille.git_directory import in_a_git_directory
 
     for name in ("objects", "refs/heads"):
         (tmp_path / name).mkdir(parents=True)
     (tmp_path / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
 
-    assert cli._in_a_git_directory(tmp_path / "refs" / "heads" / "r.html") is True
-    assert cli._in_a_git_directory(tmp_path.parent / "r.html") is False
+    assert in_a_git_directory(tmp_path / "refs" / "heads") is True
+    assert in_a_git_directory(tmp_path.parent) is False
+
+
+def test_an_output_in_another_repositorys_git_directory_is_refused_before_writing(
+    repo: Path, tmp_path: Path
+) -> None:
+    """A bare repository's directory need not be named `.git`, nor be the one read."""
+    store = tmp_path / "store"
+    subprocess.run(["git", "init", "-q", "--bare", str(store)], check=True)
+
+    result = CliRunner().invoke(
+        app, ["generate", "-q", "--repo", str(repo), "-o", str(store / "refs" / "r.html")]
+    )
+
+    assert result.exit_code == ExitCode.CANNOT_RUN
+    assert "Reveille does not write into Git's own files" in result.stderr, result.stderr
+    assert not (store / "refs" / "r.html").exists()

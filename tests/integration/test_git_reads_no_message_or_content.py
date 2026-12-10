@@ -113,6 +113,7 @@ _FORMATS = {
     "--format=\x1e%H\x1f%an\x1f%ae\x1f%ct\x1f%H",
     "--format=%(committerdate:unix)%00%(refname)",
     "--format=%(objectname)%00%(*objectname)%00%(refname:strip=2)",
+    "--format=%(objecttype)%00%(*objecttype)%00%(refname)",
     "--format=%(refname)",
     "--format=%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x1f)",
     "--format=%H",

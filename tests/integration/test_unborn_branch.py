@@ -19,7 +19,7 @@ from reveille.cli import ExitCode, app
 
 pytestmark = pytest.mark.integration
 
-_COMMANDS = [["summary"], ["brief"], ["who-changed", "a.txt"], ["generate", "-q"]]
+_COMMANDS = [["summary"], ["brief"], ["who-changed", "a.txt"], ["generate", "-q"], ["validate"]]
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -61,6 +61,24 @@ def test_an_orphan_branch_names_a_branch_with_commits(
 
 
 @pytest.mark.parametrize("command", _COMMANDS, ids=lambda c: c[0])
+def test_with_no_other_branch_it_names_a_tag_with_commits(
+    repo: Path, tmp_path: Path, command: list[str]
+) -> None:
+    """A repository whose commits only a tag holds is not empty, as `repos` says."""
+    _git(repo, "-c", "tag.gpgSign=false", "tag", "v1", "main")
+    _git(repo, "branch", "-q", "-D", "main")
+
+    code, stderr = _run(repo, command, tmp_path)
+
+    assert code == ExitCode.NEGATIVE, stderr
+    assert (
+        "The current branch 'fresh' has no commits yet; tags do. "
+        "Name one, for example --branch v1." in stderr
+    )
+    assert "contains no commits" not in stderr
+
+
+@pytest.mark.parametrize("command", _COMMANDS, ids=lambda c: c[0])
 def test_a_repository_with_no_branch_still_contains_no_commits(
     tmp_path: Path, command: list[str]
 ) -> None:
@@ -79,3 +97,49 @@ def test_the_branch_it_names_is_read(repo: Path, tmp_path: Path) -> None:
     code, stderr = _run(repo, ["summary", "--branch", "main"], tmp_path)
 
     assert code == ExitCode.SUCCESS, stderr
+
+
+def test_the_tag_it_names_is_read(repo: Path, tmp_path: Path) -> None:
+    _git(repo, "-c", "tag.gpgSign=false", "tag", "v1", "main")
+    _git(repo, "branch", "-q", "-D", "main")
+
+    code, stderr = _run(repo, ["summary", "--branch", "v1"], tmp_path)
+
+    assert code == ExitCode.SUCCESS, stderr
+
+
+@pytest.mark.parametrize("command", _COMMANDS, ids=lambda c: c[0])
+def test_a_tag_on_no_commit_is_not_named(repo: Path, tmp_path: Path, command: list[str]) -> None:
+    """A tag naming a tree holds no commit, so `--branch` could not read it."""
+    _git(repo, "-c", "tag.gpgSign=false", "tag", "tree", "main^{tree}")
+    _git(repo, "branch", "-q", "-D", "main")
+
+    code, stderr = _run(repo, command, tmp_path)
+
+    assert code == ExitCode.NEGATIVE, stderr
+    assert "contains no commits" in stderr, stderr
+
+
+def test_a_tag_whose_name_holds_a_line_separator_is_named_whole(repo: Path, tmp_path: Path) -> None:
+    """Git ends each ref with a line feed; U+2028 inside a name ends nothing."""
+    _git(repo, "-c", "tag.gpgSign=false", "tag", f"v{chr(0x2028)}1", "main")
+    _git(repo, "branch", "-q", "-D", "main")
+
+    code, stderr = _run(repo, ["summary"], tmp_path)
+
+    assert code == ExitCode.NEGATIVE, stderr
+    assert "for example --branch $'v\\xe2\\x80\\xa81'." in stderr, stderr
+
+
+def test_a_tag_of_a_tag_of_a_commit_is_named(repo: Path, tmp_path: Path) -> None:
+    """Git peels an annotated tag to the object at the end of its chain."""
+    _git(repo, "-c", "tag.gpgSign=false", "tag", "-a", "-m", "inner", "inner", "main")
+    _git(repo, "-c", "tag.gpgSign=false", "tag", "-a", "-m", "outer", "outer", "inner")
+    _git(repo, "tag", "-d", "inner")
+    _git(repo, "branch", "-q", "-D", "main")
+
+    code, stderr = _run(repo, ["summary"], tmp_path)
+
+    assert code == ExitCode.NEGATIVE, stderr
+    assert "for example --branch outer." in stderr, stderr
+    assert _run(repo, ["summary", "--branch", "outer"], tmp_path)[0] == ExitCode.SUCCESS

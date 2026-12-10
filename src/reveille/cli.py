@@ -41,8 +41,8 @@ from reveille.exceptions import (
     NoRepositoryReadError,
     ReveilleError,
 )
-from reveille.git_directory import holds_a_git_directory, is_a_linked_worktree
-from reveille.undecoded import json_text, quoted, shell_word
+from reveille.git_directory import holds_a_git_directory, in_a_git_directory, is_a_linked_worktree
+from reveille.undecoded import SHOWN_ESCAPED, json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
 
@@ -69,25 +69,13 @@ class ExitCode(enum.IntEnum):
 
 
 # Terminal control characters, escaped because an untrusted reveille.toml value
-# could otherwise erase the warning about it. A table rather than a regex range,
-# which CodeQL flags (py/overly-large-range).
+# could otherwise erase the warning about it. A line feed stays: a message may span
+# lines, and `_one_line` escapes it where it must not.
 _TERMINAL_UNSAFE: dict[int, str] = {
     code: f"\\x{code:02x}"
     if code < 0x100
     else (f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}")
-    for block in (
-        range(0x00, 0x09),  # C0 controls before tab
-        range(0x0B, 0x20),  # C0 controls after newline, CR and ESC among them
-        range(0x7F, 0xA0),  # DEL and the C1 controls
-        (0x061C, 0x200E, 0x200F),  # ALM, LRM, RLM: implicit direction marks
-        (0x2028, 0x2029),  # line and paragraph separators: a line break to many readers
-        range(0x202A, 0x202F),  # LRE, RLE, PDF, LRO, RLO: embeddings and overrides
-        range(0x2066, 0x206A),  # LRI, RLI, FSI, PDI: direction isolates
-        (0x200B, 0xFEFF),  # zero-width space and byte order mark: show as nothing
-        range(0x2060, 0x2065),  # word joiner and invisible operators
-        range(0xE0000, 0xE0080),  # tag characters: ASCII a model reads and a person cannot see
-    )
-    for code in block
+    for code in SHOWN_ESCAPED - {0x0A}
 }
 
 
@@ -906,21 +894,6 @@ def _refuse_what_the_default_cannot_replace(
     raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
-def _in_a_git_directory(path: Path) -> bool:
-    """Return whether a directory above resolved `path` is any repository's Git directory.
-
-    Told by its files, as Git does: a bare repository's has no `.git` in its name,
-    and need not be the one read. The walk stops at a linked worktree's root,
-    whose files are a checkout even when Git keeps it inside its directory.
-    """
-    for parent in path.parents:
-        if holds_a_git_directory(parent):
-            return True
-        if is_a_linked_worktree(parent):
-            return False
-    return False
-
-
 def _linked_worktree_of(path: Path) -> Path | None:
     """Return the root of the linked worktree a resolved `path` is in, or None."""
     return next((parent for parent in path.parents if is_a_linked_worktree(parent)), None)
@@ -977,7 +950,7 @@ def _validate_output_path(
     if (
         inside_git_dir
         or any(part.casefold() == ".git" for part in (*output.parts, *output.resolve().parts))
-        or _in_a_git_directory(output.resolve())
+        or in_a_git_directory(output.resolve().parent)
     ):
         _err(
             f"Error: output path '{output}' is inside a Git directory. Reveille does "

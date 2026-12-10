@@ -69,7 +69,7 @@ from reveille.domain.state import QUIET_BRANCH_DAYS, RepositoryState, Worktree
 from reveille.domain.summary import Finding, longest_quiet_run, summarise, whole_percent
 from reveille.exceptions import OutputPathError, RenderError
 from reveille.replacing import write_replacing
-from reveille.undecoded import json_text, quoted, shell_word
+from reveille.undecoded import SHOWN_ESCAPED, json_text, quoted, shell_word
 
 # The residual pie slice's label.
 _OTHER_LABEL: str = "Other Contributors"
@@ -2119,13 +2119,12 @@ _INVISIBLE: dict[int, str] = {
     **{code: f"\\U{code:08x}" for code in range(0xE0000, 0xE0080)},
 }
 
-# Control characters too, wherever repository text is shown as text: a remote, a
-# branch, an address and a path keep them, as they name something real.
+# Every code point text output escapes, wherever repository text is shown as text: a
+# remote, a branch, an address and a path keep them, as they name something real.
+# A carriage return and a line feed are written as `\r` and `\n` before this table.
 _UNSHOWABLE: dict[int, str] = {
-    **{code: f"\\u{code:04x}" for code in (*range(0x09), 0x0B, 0x0C, *range(0x0E, 0x20))},
-    **{code: f"\\u{code:04x}" for code in range(0x7F, 0xA0)},
-    **_DIRECTION_CONTROLS,
-    **_INVISIBLE,
+    code: f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}"
+    for code in SHOWN_ESCAPED - {0x0A, 0x0D}
 }
 
 

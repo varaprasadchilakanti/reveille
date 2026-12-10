@@ -1033,6 +1033,7 @@ class GitReader:
         self.unmatched_path_exclusions = ()
 
         rev = self._walked_revision(branch)
+        counts_lines = line_counts and not name_status
 
         # The range end is the branch; exclusions still reach its whole history (ADR 0020).
         walk = f"{from_commit}..{rev}" if from_commit is not None else rev
@@ -1041,7 +1042,7 @@ class GitReader:
             since,
             until,
             self._supports_since_as_filter(),
-            line_counts=line_counts and not name_status,
+            line_counts=counts_lines,
             path=path,
             name_status=name_status,
             exclude_paths=exclude_paths,
@@ -1052,12 +1053,12 @@ class GitReader:
         if branch is None and not self._head_is_born():
             raise EmptyRepositoryError(self.no_commits_reason())
 
-        self._refuse_attribute_files_that_block(counts_lines=line_counts and not name_status)
+        self._refuse_attribute_files_that_block(counts_lines=counts_lines)
         _logger.debug("git log %s", " ".join(log_args))
         authentic_order = self._listed_commits(rev, rev_list_args)
         # Started before the queries below, so Git writes both logs while they run;
         # the co-author read covers the same selection (ADR 0014).
-        stream = self._history_stream(listed_args, authentic_order)
+        stream = self._history_stream(listed_args, authentic_order, in_chunks=counts_lines)
         trailers: _LogStream | None = None
         try:
             trailers = self._trailer_stream(log_args, co_authors)
@@ -1370,23 +1371,25 @@ class GitReader:
         return None
 
     def no_commits_reason(self) -> str:
-        """Say why an unborn HEAD gives nothing to read, naming branches that have commits.
+        """Say why an unborn HEAD gives nothing to read, naming a branch or tag with commits.
 
-        A new orphan branch is unborn while the repository's other branches are not.
+        A new orphan branch is unborn while the repository's other branches are not,
+        and a mirror's commits may be held by tags alone.
 
         Returns:
             One or two sentences.
         """
-        other = str(self._git().for_each_ref("--count=1", "--format=%(refname)", "refs/heads"))
-        if not other:
+        other = self._ref_with_commits()
+        if other is None:
             return (
                 f"Repository at '{self._repo_path}' contains no commits. "
                 "There is nothing to read until the first commit is made."
             )
-        example = shell_word(other.removeprefix("refs/heads/"))
+        kind, name = other
+        holders = "other branches" if kind == "branch" else "tags"
         return (
             f"The current branch '{self._resolve_active_branch()}' has no commits yet; "
-            f"other branches do. Name one, for example --branch {example}."
+            f"{holders} do. Name one, for example --branch {shell_word(name)}."
         )
 
     def commits_on_another_branch(self) -> str | None:
@@ -1400,13 +1403,37 @@ class GitReader:
         """
         if self._head_is_born():
             return None
-        for kind, prefix in (("branch", "refs/heads/"), ("tag", "refs/tags/")):
-            other = str(self._git().for_each_ref("--count=1", "--format=%(refname)", prefix))
-            if other:
-                return (
-                    f"HEAD names '{self._resolve_active_branch()}', which has no commits; "
-                    f"{kind} '{other.removeprefix(prefix)}' has some"
-                )
+        other = self._ref_with_commits()
+        if other is None:
+            return None
+        kind, name = other
+        return (
+            f"HEAD names '{self._resolve_active_branch()}', which has no commits; "
+            f"{kind} '{name}' has some"
+        )
+
+    def _ref_with_commits(self) -> tuple[str, str] | None:
+        """Return a branch with commits, else a tag on a commit, as its kind and short name.
+
+        A tag may name a tree or a blob, which `--branch` cannot read.
+
+        Returns:
+            `("branch", name)` or `("tag", name)`, or None when neither exists.
+        """
+        branch = str(self._git().for_each_ref("--count=1", "--format=%(refname)", "refs/heads"))
+        if branch:
+            return "branch", branch.removeprefix("refs/heads/")
+        tags = str(
+            self._git().for_each_ref(
+                "--format=%(objecttype)%00%(*objecttype)%00%(refname)", "refs/tags"
+            )
+        )
+        for line in filter(None, tags.split("\n")):
+            kind, peeled, name = line.split("\0", 2)
+            # `*objecttype` is empty for a lightweight tag, else the type its chain of
+            # tags ends at (measured with Git 2.56); a tag that ends at no commit is skipped.
+            if (peeled or kind) == "commit":
+                return "tag", name.removeprefix("refs/tags/")
         return None
 
     def _resolve_active_branch(self) -> str:
@@ -1515,7 +1542,9 @@ class GitReader:
             ) from exc
         return authentic_order
 
-    def _history_stream(self, args: list[str], shas: Sequence[str]) -> _ChunkedLog:
+    def _history_stream(
+        self, args: list[str], shas: Sequence[str], *, in_chunks: bool
+    ) -> _ChunkedLog:
         """Start the main read: `git log` over the listed commits, in chunks.
 
         Line counts are most of the read's time and each commit's diff is
@@ -1526,11 +1555,12 @@ class GitReader:
         Args:
             args: The listed-commit arguments `_build_log_args` gives.
             shas: The commits `rev-list` listed, in log order.
+            in_chunks: Whether the read counts lines, so is worth splitting.
 
         Returns:
             The read, its first processes started.
         """
-        workers = _history_workers() if "--numstat" in args else 1
+        workers = _history_workers() if in_chunks else 1
         size = max(_MIN_HISTORY_CHUNK, -(-len(shas) // (workers * _CHUNKS_PER_WORKER)))
         if workers == 1:
             size = max(size, len(shas))

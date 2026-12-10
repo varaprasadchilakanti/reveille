@@ -144,13 +144,13 @@ def test_chunks_give_the_bytes_one_git_log_gives(
         one.close()
 
     shas = reader._listed_commits("refs/heads/main", rev_list_args)
-    chunked = reader._history_stream(listed_args, shas)
+    line_counts = selection.get("line_counts", True) and not selection.get("name_status", False)
+    chunked = reader._history_stream(listed_args, shas, in_chunks=line_counts)
     try:
         records = chunked.raw_records()
     finally:
         chunked.close()
 
-    line_counts = selection.get("line_counts", True) and not selection.get("name_status", False)
     assert len(one_commit_chunks) == (-(-len(shas) // 2) if line_counts else 1)
     assert len(shas) > 1
     assert records == expected
@@ -188,6 +188,26 @@ def test_a_chunked_read_counts_what_a_single_one_counts(
     monkeypatch.setattr(git_reader, "_history_workers", lambda: 3)
 
     assert read() == single
+
+
+@pytest.mark.parametrize(
+    ("line_counts", "name_status", "chunked"),
+    [(True, False, True), (False, False, False), (True, True, False)],
+    ids=["line counts", "no line counts", "name-status"],
+)
+def test_only_a_read_that_counts_lines_is_split(
+    history: Path,
+    one_commit_chunks: list[_LogStream],
+    line_counts: bool,
+    name_status: bool,
+    chunked: bool,
+) -> None:
+    """Line counts are what parallel chunks save time on; other reads stay one process."""
+    GitReader(history).read_commits(
+        None, None, None, [], area_depth=1, line_counts=line_counts, name_status=name_status
+    )
+
+    assert (len(one_commit_chunks) > 1) is chunked, len(one_commit_chunks)
 
 
 def test_a_chunk_that_fails_fails_the_read_and_leaves_no_git_running(
