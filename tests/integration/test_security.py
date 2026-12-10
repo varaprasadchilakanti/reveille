@@ -183,7 +183,7 @@ class TestRecordForgery:
         assert not any("Phantom" in n for n in names), f"fabricated contributor: {names}"
 
     def test_a_forged_timestamp_is_skipped_rather_than_crashing(self, tmp_path: Path) -> None:
-        """An out-of-range timestamp previously raised an unhandled OverflowError.
+        """An out-of-range timestamp is skipped, not an unhandled OverflowError.
 
         Both times are forged: the history read takes the committer time (`%ct`).
         """
