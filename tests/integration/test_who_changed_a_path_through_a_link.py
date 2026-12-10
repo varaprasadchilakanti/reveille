@@ -43,6 +43,21 @@ def repo(tmp_path: Path) -> Path:
     return root
 
 
+@pytest.fixture
+def plain(tmp_path: Path) -> Path:
+    """`d/f` with no link, so the `..` cases run where links cannot be made."""
+    root = tmp_path / "r"
+    (root / "d").mkdir(parents=True)
+    (root / "d" / "f").write_text("f", encoding="utf-8")
+    for args in (
+        ["init", "-q", "-b", "main"],
+        ["add", "-A"],
+        ["-c", "user.name=A", "-c", "user.email=a@e.test", "commit", "-qm", "a"],
+    ):
+        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+    return root
+
+
 def _answer(path: str, repo: Path) -> tuple[int, str]:
     result = CliRunner().invoke(app, ["who-changed", path, "--repo", str(repo)])
     return result.exit_code, result.stdout + result.stderr
@@ -89,17 +104,23 @@ def test_a_path_through_a_link_to_the_repository_is_inside_it(repo: Path, tmp_pa
     assert out.startswith("d/f: "), out
 
 
-@pytest.mark.parametrize("written", ["d/../d/f", "dl/../d/f", "./d/f", "d//f"])
-def test_dot_dot_inside_the_repository_is_taken_by_name(repo: Path, written: str) -> None:
-    """As Git takes it: `dl/../d/f` is `d/f`, whatever `dl` links to."""
-    code, text = _answer(written, repo)
+@pytest.mark.parametrize("written", ["d/../d/f", "./d/f", "d//f"])
+def test_dot_dot_inside_the_repository_is_taken_by_name(plain: Path, written: str) -> None:
+    code, text = _answer(written, plain)
 
-    assert (code, text.replace(written, "d/f")) == _answer("d/f", repo)
+    assert (code, text.replace(written, "d/f")) == _answer("d/f", plain)
+
+
+def test_dot_dot_after_a_link_is_taken_by_name(repo: Path) -> None:
+    """As Git takes it: `dl/../d/f` is `d/f`, whatever `dl` links to."""
+    code, text = _answer("dl/../d/f", repo)
+
+    assert (code, text.replace("dl/../d/f", "d/f")) == _answer("d/f", repo)
 
 
 @pytest.mark.parametrize("written", ["..", "d/../..", "../r/d/f"])
-def test_a_path_that_climbs_out_is_refused(repo: Path, written: str) -> None:
-    code, text = _answer(written, repo)
+def test_a_path_that_climbs_out_is_refused(plain: Path, written: str) -> None:
+    code, text = _answer(written, plain)
 
     assert code == ExitCode.CANNOT_RUN
     assert "climbs out of the repository" in text
@@ -110,12 +131,12 @@ def test_a_path_that_climbs_out_is_refused(repo: Path, written: str) -> None:
     [("../d/f", "d/f"), ("f", "d/f"), ("../../r/d/f", None), ("../..", None)],
 )
 def test_from_a_subdirectory_dot_dot_is_taken_from_the_root(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, written: str, answered: str | None
+    plain: Path, monkeypatch: pytest.MonkeyPatch, written: str, answered: str | None
 ) -> None:
     """As Git does: run in `r/d`, `../../r/d/f` is outside the repository."""
-    expected = None if answered is None else _answer(answered, repo)  # from outside it
-    monkeypatch.chdir(repo / "d")
-    code, text = _answer(written, repo)
+    expected = None if answered is None else _answer(answered, plain)  # from outside it
+    monkeypatch.chdir(plain / "d")
+    code, text = _answer(written, plain)
 
     if expected is None:
         assert code == ExitCode.CANNOT_RUN
