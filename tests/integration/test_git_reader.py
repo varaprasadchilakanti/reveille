@@ -884,3 +884,36 @@ class TestNoreplyAccountsAreAccounts:
             "111+alice2@users.noreply.github.com": 2,
             "222+alice@users.noreply.github.com": 1,
         }
+
+
+@pytest.mark.integration
+def test_a_legacy_address_two_accounts_used_joins_neither(tmp_path: Path) -> None:
+    """Two accounts once held the username: nothing says whose the legacy commit is."""
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    for email in (
+        "1+ana@users.noreply.github.com",
+        "2+ana@users.noreply.github.com",
+        "ana@users.noreply.github.com",
+    ):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Ana",
+                "-c",
+                f"user.email={email}",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "x",
+            ],
+            cwd=tmp_path,
+            check=True,
+        )
+
+    commits = GitReader(tmp_path).read_commits(
+        branch=None, since=None, until=None, exclude_authors=[]
+    )
+
+    assert "ana@users.noreply.github.com" in {c.author_email for c in commits}

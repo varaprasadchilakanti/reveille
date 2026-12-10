@@ -177,6 +177,39 @@ def test_a_relative_attributes_file_is_found_from_another_directory(
     assert "attrs" in done.stderr and "not a regular file" in done.stderr
 
 
+@pytest.mark.skipif(not Path("/dev/zero").exists(), reason="needs /dev/zero")
+def test_a_link_to_a_device_among_the_refs_is_refused(repo: Path) -> None:
+    """Refused as a pipe is: Git reads a ref when asked for it, and `/dev/zero` has no end."""
+    (repo / ".git" / "refs" / "tags" / "z").symlink_to("/dev/zero")
+
+    _refused(_run(repo, "summary"), "refs/tags/z")
+
+
+@pytest.mark.skipif(not Path("/dev/zero").exists(), reason="needs /dev/zero")
+def test_a_device_as_the_attributes_file_is_refused(repo: Path) -> None:
+    _git(repo, "config", "core.attributesFile", "/dev/zero")
+
+    done = _run(repo, "generate", "--format", "json", "--output", "-")
+
+    _refused(done, "/dev/zero")
+
+
+def test_a_pipe_held_open_as_the_mailmap_is_not_read(repo: Path) -> None:
+    """Git applies no `.mailmap` that is not a regular file; whatever the pipe holds is ignored."""
+    mailmap = repo / ".mailmap"
+    os.mkfifo(mailmap)
+    reader_end = os.open(mailmap, os.O_RDONLY | os.O_NONBLOCK)
+    writer_end = os.open(mailmap, os.O_WRONLY | os.O_NONBLOCK)
+    try:
+        os.write(writer_end, b"Mapped <m@e.test> <a@e.test>\n")
+        commits = git_reader.GitReader(repo).read_commits(None, None, None, [])
+    finally:
+        os.close(writer_end)
+        os.close(reader_end)
+
+    assert [(c.author_name, c.author_email) for c in commits] == [("A", "a@e.test")]
+
+
 class TestTheDeadline:
     """Where no check reaches, the deadline stops Git: `hash-object` reads a pipe for ever."""
 

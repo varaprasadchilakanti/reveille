@@ -74,7 +74,15 @@ def _data() -> ReportData:
         ),
         ranked_contributors=[RankedContributor(listed, 0.0, 0.0, 1, "")],
         commits=[
-            Commit("a" * 40, "Ana", "ana@corp.test", _WHEN, 1, 0, (("Carol", "carol@corp.test"),)),
+            Commit(
+                "a" * 40,
+                "Ana",
+                "ana@corp.test",
+                _WHEN,
+                1,
+                0,
+                (("Carol", "carol@corp.test"), ("dan@corp.test", "dan@corp.test")),
+            ),
             Commit("b" * 40, "ben@corp.test", "ben@corp.test", _WHEN, 1, 0),
         ],
         suppressed_contributors=[_stats("ben@corp.test", "ben@corp.test")],
@@ -86,14 +94,14 @@ def _data() -> ReportData:
 def test_no_address_is_left_in_any_field() -> None:
     hidden = repr(hide_emails(_data()))
 
-    for address in ("ana@corp.test", "ben@corp.test", "carol@corp.test", "jane@"):
+    for address in ("ana@corp.test", "ben@corp.test", "carol@corp.test", "dan@corp.test", "jane@"):
         assert address not in hidden, address
 
 
 def test_the_positive_control_holds_every_address() -> None:
     plain = repr(_data())
 
-    for address in ("ana@corp.test", "ben@corp.test", "carol@corp.test", "jane@"):
+    for address in ("ana@corp.test", "ben@corp.test", "carol@corp.test", "dan@corp.test", "jane@"):
         assert address in plain, address
 
 
@@ -104,6 +112,16 @@ def test_one_address_has_one_token_everywhere() -> None:
     assert hidden.commits[1].author_email == ben
     assert ben in hidden.areas[0].authors
     assert hidden.co_authors_only[0].email == hidden.commits[0].co_authors[0][1]
+
+
+def test_an_address_has_one_token_in_any_case() -> None:
+    """Identities compare lower-cased, so `Ben@` and `ben@` are one person, one token."""
+    data = _data()
+    data.commits.append(Commit("c" * 40, "Ben", "Ben@Corp.test", _WHEN, 1, 0))
+
+    hidden = hide_emails(data)
+
+    assert hidden.commits[2].author_email == hidden.commits[1].author_email
 
 
 @pytest.mark.parametrize(

@@ -7,15 +7,18 @@ from __future__ import annotations
 
 import subprocess
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import pytest
 from git.exc import GitCommandError
+from typer.testing import CliRunner
 
 from reveille.adapters import git_reader
 from reveille.adapters.git_reader import GitReader
+from reveille.cli import ExitCode, app
 from reveille.exceptions import RepositoryError
 
 pytestmark = pytest.mark.integration
@@ -37,15 +40,24 @@ def repo(tmp_path: Path) -> Path:
 
 
 class _Runner:
-    """Stands in for `GitReader._git()`; `fail` names commands that raise."""
+    """Stands in for `GitReader._git()`; `fail` names commands that raise.
 
-    def __init__(self, real: Any, fail: dict[str, int], worktrees: str = "") -> None:
-        self._real, self._fail, self._worktrees = real, fail, worktrees
+    `when`, if given, narrows the failure to the calls whose arguments it accepts.
+    """
+
+    def __init__(
+        self,
+        real: Any,
+        fail: dict[str, int],
+        worktrees: str = "",
+        when: Callable[[tuple[str, ...], dict[str, Any]], bool] | None = None,
+    ) -> None:
+        self._real, self._fail, self._worktrees, self._when = real, fail, worktrees, when
 
     def __getattr__(self, command: str) -> Any:
         def call(*args: str, **options: Any) -> Any:
             key = command if command != "worktree" else f"worktree{'-z' if '-z' in args else ''}"
-            if key in self._fail:
+            if key in self._fail and (self._when is None or self._when(args, options)):
                 raise GitCommandError(command, self._fail[key])
             if command == "worktree":
                 return self._worktrees
@@ -295,3 +307,41 @@ def test_a_git_error_is_its_message_not_a_hint_before_it() -> None:
     )
 
     assert _git_error(exc) == "fatal: bad object HEAD"
+
+
+@pytest.mark.parametrize(
+    ("format_", "said"),
+    [
+        ("--format=%an%x1f%ae", "that --exclude-author is checked against"),
+        (
+            "%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x1f)",
+            "that --exclude-author is checked against",
+        ),
+        ("--format=%ae", "Failed to read the author addresses"),
+    ],
+    ids=["authors", "co-authors", "addresses"],
+)
+def test_a_failed_read_of_the_authors_exits_2(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, format_: str, said: str
+) -> None:
+    """Exit 1 would say no commit matched; Git gave no answer, so it is exit 2.
+
+    The first two reads serve `--exclude-author`; the addresses are read on every run.
+    """
+    real_git = GitReader._git
+
+    def waits_for(args: tuple[str, ...], options: dict[str, Any]) -> bool:
+        # Only a read that waits for Git; a streamed read fails through its records.
+        return any(format_ in str(arg) for arg in args) and not options.get("as_process")
+
+    def failing_git(self: GitReader, extra: Any = ()) -> Any:
+        return _Runner(real_git(self, extra), {"log": 128}, when=waits_for)
+
+    monkeypatch.setattr(GitReader, "_git", failing_git)
+
+    result = CliRunner().invoke(
+        app, ["summary", "--repo", str(repo), "--exclude-author", "nobody@e.test"]
+    )
+
+    assert result.exit_code == ExitCode.CANNOT_RUN, result.stderr
+    assert said in " ".join(result.stderr.split())

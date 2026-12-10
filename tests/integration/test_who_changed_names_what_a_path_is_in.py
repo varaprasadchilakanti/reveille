@@ -71,6 +71,8 @@ def test_the_repository_itself_with_an_empty_window_is_a_negative_answer(
     [
         (".git/config", "'.git/config' is inside '.git', Git's own directory"),
         (".git", "'.git' is Git's own directory"),
+        (".GIT/config", "'.GIT/config' is inside '.GIT', Git's own directory"),
+        ("a/.Git", "'a/.Git' is Git's own directory"),
         ("inner/.git/HEAD", "'inner/.git/HEAD' is inside 'inner'"),
     ],
 )

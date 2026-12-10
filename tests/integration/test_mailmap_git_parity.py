@@ -31,6 +31,7 @@ _LINES = [
     "Ana <ana@e.test><old@e.test>",
     "<ana@e.test>",
     "Ana <>",
+    "Real <> <old@e.test>",
     "Ana <ana@e.test",
     "Ana <ana@e.test> trailing",
     "Ana <a <b@e.test>",
