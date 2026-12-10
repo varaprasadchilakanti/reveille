@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -241,3 +242,96 @@ def test_the_default_report_is_the_only_new_file_in_the_working_tree(
         text=True,
     ).stdout
     assert status == "?? reveille-report.html\n"
+
+
+def _report(repo: Path, tmp_path: Path) -> dict[str, Any]:
+    report: dict[str, Any] = json.loads(_written(repo, tmp_path, "json"))
+    return report
+
+
+def test_a_person_is_shown_under_the_name_from_their_latest_commit(tmp_path: Path) -> None:
+    """USER_GUIDE, Identity: one address, two names; the newer name is shown."""
+    repo = tmp_path / "names"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    for day, name in ((1, "Old Name"), (3, "New Name"), (2, "Middle Name")):
+        _git(repo, "-c", f"user.name={name}", "commit", "-q", "--allow-empty", "-m", "x", day=day)
+
+    (person,) = _report(repo, tmp_path)["contributors"]
+
+    assert (person["name"], person["commit_count"]) == ("New Name", 3)
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_a_mailmap_that_is_a_link_is_not_applied_and_says_so(tmp_path: Path, linked: bool) -> None:
+    """USER_GUIDE, Identity: a linked `.mailmap` sets `provenance.mailmap_applied` false."""
+    repo = tmp_path / "mapped"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "x")
+    mailmap = "Mapped Ana <ana@e.test>\n"
+    if linked:
+        (tmp_path / "elsewhere").write_text(mailmap, encoding="utf-8")
+        try:
+            (repo / ".mailmap").symlink_to(tmp_path / "elsewhere")
+        except OSError:  # Windows without the privilege to make links
+            pytest.skip("cannot make a symbolic link here")
+    else:
+        (repo / ".mailmap").write_text(mailmap, encoding="utf-8")
+
+    report = _report(repo, tmp_path)
+
+    assert report["provenance"]["mailmap_applied"] is not linked
+    assert report["contributors"][0]["name"] == ("Ana" if linked else "Mapped Ana")
+
+
+@pytest.fixture(scope="module")
+def people(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Two people, each changing a file under a distinctively named directory."""
+    repo = tmp_path_factory.mktemp("people") / "repo"
+    (repo / "clientdir").mkdir(parents=True)
+    _git(repo, "init", "-q", "-b", "main")
+    for day, (name, file) in enumerate(
+        (("Zed Person", "zfile.txt"), ("Yan Person", "yfile.txt")), 1
+    ):
+        (repo / "clientdir" / file).write_text("x\n", encoding="utf-8")
+        _git(repo, "add", "-A", day=day)
+        identity = ("-c", f"user.name={name}", "-c", f"user.email={name[0].lower()}@e.test")
+        _git(repo, *identity, "commit", "-qm", "c", day=day)
+    return repo
+
+
+def _written(repo: Path, tmp_path: Path, fmt: str, *args: str) -> str:
+    output = tmp_path / f"r.{fmt}"
+    code, _, stderr = _invoke(
+        "generate", "--repo", str(repo), "--format", fmt, "-o", str(output), *args
+    )
+    assert code == ExitCode.SUCCESS, stderr
+    return output.read_text(encoding="utf-8-sig")
+
+
+def test_the_csv_is_the_contributor_table_alone(people: Path, tmp_path: Path) -> None:
+    """USER_GUIDE, What the Report Contains About People: no file or directory path."""
+    text = _written(people, tmp_path, "csv")
+
+    assert "Zed Person" in text and "z@e.test" in text
+    assert not any(word in text for word in ("clientdir", "zfile", "yfile"))
+
+
+@pytest.mark.parametrize(("args", "paths"), [((), False), (("--area-authors",), True)])
+def test_the_json_carries_directory_paths_only_with_area_authors(
+    people: Path, tmp_path: Path, args: tuple[str, ...], paths: bool
+) -> None:
+    text = _written(people, tmp_path, "json", *args)
+
+    assert ("clientdir" in text) is paths
+    assert "zfile" not in text, "the JSON names a file"
+    assert "Zed Person" in text and "y@e.test" in text
+
+
+@pytest.mark.parametrize("fmt", ["text", "json", "markdown"])
+def test_summary_names_nobody(people: Path, fmt: str) -> None:
+    code, out, stderr = _invoke("summary", "--repo", str(people), "--format", fmt)
+
+    assert code == ExitCode.SUCCESS, stderr
+    assert not any(word in out for word in ("Zed", "Yan", "@e.test")), out

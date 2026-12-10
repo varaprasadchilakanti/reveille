@@ -40,7 +40,8 @@ the merges in the branch and window, whoever made them (`--exclude-author` does 
 summary text states it when it is not zero.
 
 **Writing.** Reveille never changes the repository's Git data (history, refs, index, objects or
-configuration), and refuses any output path inside `.git`. It writes one file: the report.
+configuration), and refuses any output path inside `.git`. `generate` writes one file, the report;
+`init` writes the files it names; every other command writes only to standard output and stderr.
 
 **Identity.** A contributor is keyed on author email, not display name: someone who committed under
 two names is one person, shown under the name from their latest commit. A `.mailmap` at the

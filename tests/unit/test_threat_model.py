@@ -15,14 +15,22 @@ _ROOT = Path(__file__).resolve().parents[2]
 _ROW_TEST = re.compile(r"`(test_\w+\.py)(?:::(test_\w+))?`\s*\|\s*$")
 
 
-def _named_tests() -> list[tuple[str, str | None]]:
+def _rows() -> list[str]:
+    """The threat model table's rows, below its header and separator."""
     text = (_ROOT / "SECURITY.md").read_text(encoding="utf-8")
     section = text.split("## Threat Model", 1)[1].split("\n## ", 1)[0]
-    return [m.groups() for line in section.splitlines() if (m := _ROW_TEST.search(line))]
+    return [line for line in section.splitlines() if line.startswith("|")][2:]
 
 
-def test_the_table_names_tests() -> None:
-    assert len(_named_tests()) >= 10
+def _named_tests() -> list[tuple[str, str | None]]:
+    return [m.groups() for line in _rows() if (m := _ROW_TEST.search(line))]
+
+
+def test_every_row_names_a_test() -> None:
+    rows = _rows()
+
+    assert rows, "the threat model table was not found"
+    assert [r for r in rows if not _ROW_TEST.search(r)] == []
 
 
 @pytest.mark.parametrize(("file", "name"), _named_tests(), ids=lambda v: str(v))

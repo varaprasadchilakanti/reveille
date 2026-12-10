@@ -38,9 +38,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from reveille.adapters.git_reader import GitReader
 from reveille.adapters.renderer import Renderer
+from reveille.cli import ExitCode, app
 from reveille.config import ReportConfig, load_config_from_toml
 from reveille.domain.models import (
     SCHEMA_VERSION,
@@ -1226,6 +1228,41 @@ class TestAnalysisNeverModifiesTheRepository:
     What this cannot do is cover a path the test never exercises, which is
     why the static guard stays. Two guards, neither sufficient alone.
     """
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            ["summary", "--format", "json"],
+            ["summary", "--exclude-path", "zz", "--exclude-author", "x@e.test"],
+            ["brief", "--since", "2000-01-01", "--format", "json"],
+            ["who-changed", "a.txt"],
+            ["validate"],
+            ["state", "--format", "json"],
+            ["repos"],
+        ],
+        ids=lambda c: "-".join(c[:2]),
+    )
+    def test_no_other_command_writes_into_the_repository_or_where_it_runs(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: list[str]
+    ) -> None:
+        """Every byte of the repository, `.git` included, is unchanged, and the
+        directory the command runs in stays empty: these commands write stdout only."""
+        repo = _init_repo(tmp_path / "victim")
+        # A changed time with unchanged content: a status that may write refreshes the index.
+        os.utime(repo / "a.txt", (1_800_000_000, 1_800_000_000))
+        here = tmp_path / "here"
+        here.mkdir()
+        monkeypatch.chdir(here)
+        before = _content_manifest(repo)
+        assert before, "the manifest is empty; it would pass whatever happened"
+        target = [str(tmp_path)] if command[0] == "repos" else ["--repo", str(repo)]
+
+        result = CliRunner().invoke(app, [*command, *target])
+
+        assert result.exit_code == ExitCode.SUCCESS, result.stderr
+        assert _content_manifest(repo) == before
+        assert list((repo / ".git").rglob("*.lock")) == [], "a lock was left behind"
+        assert list(here.iterdir()) == []
 
     @pytest.mark.parametrize(
         ("output_format", "ranking", "deterministic"),
