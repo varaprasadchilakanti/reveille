@@ -1703,15 +1703,19 @@ def _repository_path(path: str, repo: Path) -> str:
     here = Path.cwd().resolve()
     # `anchor`, not `is_absolute()`: on Windows `/etc` has a root and no drive.
     if not candidate.anchor and here.is_relative_to(repo) and here != repo:
-        # Inside the repository, a relative path is relative to where it runs, as in Git.
-        candidate = Path(os.path.normpath(here / candidate))
+        # Inside the repository, a relative path is relative to where it runs, as in
+        # Git, which then takes `..` by name from the root: `../../r/d/f` run in `r/d`
+        # climbs out, even into a directory named like the repository.
+        candidate = here.relative_to(repo) / candidate
     if candidate.anchor:
         inside = _within(Path(os.path.normpath(candidate)), repo)
         if inside is None:
             _err(f"Error: '{path}' is outside the repository '{repo}'.")
             raise typer.Exit(code=ExitCode.CANNOT_RUN)
         candidate = inside
-    if ".." in candidate.parts:
+    # `..` is taken by name, as Git takes it: `src/../src` is `src`.
+    candidate = Path(os.path.normpath(candidate))
+    if candidate.parts[:1] == ("..",):
         _err(f"Error: '{path}' climbs out of the repository; give a path inside it.")
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
     return candidate.as_posix()

@@ -87,3 +87,38 @@ def test_a_path_through_a_link_to_the_repository_is_inside_it(repo: Path, tmp_pa
 
     assert code == ExitCode.SUCCESS, out
     assert out.startswith("d/f: "), out
+
+
+@pytest.mark.parametrize("written", ["d/../d/f", "dl/../d/f", "./d/f", "d//f"])
+def test_dot_dot_inside_the_repository_is_taken_by_name(repo: Path, written: str) -> None:
+    """As Git takes it: `dl/../d/f` is `d/f`, whatever `dl` links to."""
+    code, text = _answer(written, repo)
+
+    assert (code, text.replace(written, "d/f")) == _answer("d/f", repo)
+
+
+@pytest.mark.parametrize("written", ["..", "d/../..", "../r/d/f"])
+def test_a_path_that_climbs_out_is_refused(repo: Path, written: str) -> None:
+    code, text = _answer(written, repo)
+
+    assert code == ExitCode.CANNOT_RUN
+    assert "climbs out of the repository" in text
+
+
+@pytest.mark.parametrize(
+    ("written", "answered"),
+    [("../d/f", "d/f"), ("f", "d/f"), ("../../r/d/f", None), ("../..", None)],
+)
+def test_from_a_subdirectory_dot_dot_is_taken_from_the_root(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, written: str, answered: str | None
+) -> None:
+    """As Git does: run in `r/d`, `../../r/d/f` is outside the repository."""
+    expected = None if answered is None else _answer(answered, repo)  # from outside it
+    monkeypatch.chdir(repo / "d")
+    code, text = _answer(written, repo)
+
+    if expected is None:
+        assert code == ExitCode.CANNOT_RUN
+        assert "climbs out of the repository" in text
+    else:
+        assert (code, text) == expected

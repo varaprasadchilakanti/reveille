@@ -367,7 +367,8 @@ reveille who-changed src/parser/lexer.c --since 2026-01-01
 
 Takes a path (literal, inside the repository; relative to the current directory when you run it
 inside the repository, else to the repository's root; inside the repository it is read as written,
-as Git reads it, so with `dl` a link to `d`, `dl/f` is not `d/f`) and the options of `summary`
+as Git reads it, so with `dl` a link to `d`, `dl/f` is not `d/f`, and `dl/../d/f` is `d/f`; a path
+that `..` takes above the repository is refused, exit 2) and the options of `summary`
 except `--exclude-path` and `--format markdown`, plus `--limit` (default 20). The answer lists the
 path's authors alphabetically, the five who changed it most recently (the people to ask first),
 automated accounts and co-authors apart, and when the path was last changed. It gives no count or

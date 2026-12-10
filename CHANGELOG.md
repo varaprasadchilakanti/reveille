@@ -15,6 +15,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `who-changed src/../src`, given relative from outside the repository or from its root, was refused
+  as climbing out of the repository, and from a subdirectory `../../repo/src` was answered, though
+  it leaves the repository and comes back through a directory of its name. A relative path is now
+  taken from the root with `..` by name, as Git takes it: the first is `src`, the second is refused
+  (exit 2), as is any path that `..` takes above the root.
 - `brief` whose every commit since its start is dated after today said only "No commits since";
   it now says how many are dated after today and to pass `--until`, as the `repos` row does.
 - `init --help` now says it runs at a repository root and exits 2 elsewhere, even with `--output`,
