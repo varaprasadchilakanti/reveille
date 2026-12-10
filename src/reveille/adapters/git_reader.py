@@ -1186,9 +1186,7 @@ class GitReader:
         _logger.debug(
             "read %d commits from %s (%d git log records)", len(commits), rev, record_count
         )
-        # Commits of one time stay in log order, as without the pathspec.
-        place = {sha: i for i, sha in enumerate(log_order)}
-        return sorted(commits, key=lambda c: (c.timestamp, -place.get(c.sha, 0)), reverse=True)
+        return _newest_first(commits, log_order)
 
     def aggregate_contributor_stats(
         self,
@@ -3145,6 +3143,24 @@ class _LogStream:
             if pipe is not None:
                 with contextlib.suppress(OSError):
                     pipe.close()
+
+
+def _newest_first(commits: list[Commit], log_order: list[str]) -> list[Commit]:
+    """Sort commits newest first; commits of one time keep the order they were read in.
+
+    Args:
+        commits: The commits read.
+        log_order: Every hash in the window in log order, when commits were added
+            after the main read; else empty, and read order is already log order.
+
+    Returns:
+        The commits, newest first.
+    """
+    if not log_order:
+        return sorted(commits, key=lambda c: c.timestamp, reverse=True)
+    # Every commit read is in the window's log order: a missing one fails loudly.
+    place = {sha: i for i, sha in enumerate(log_order)}
+    return sorted(commits, key=lambda c: (c.timestamp, -place[c.sha]), reverse=True)
 
 
 def _well_formed_shas(

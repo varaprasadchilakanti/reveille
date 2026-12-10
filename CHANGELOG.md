@@ -43,7 +43,7 @@ before 0.8.0 predate the convention and are left as they were released.
   (`git commit --allow-empty`) was not counted, nor an author whose only commit it was, and the
   first and last commit dates and co-author credits were computed without it (0.10.x is affected).
   It is now counted, as without the option. With a path excluded, finding such commits adds two
-  Git listings, and a read of those found.
+  Git listings, and two reads of those found: their records and their co-authors.
 - `validate` on a new orphan branch said the repository "contains no commits" while other
   branches had some. It still exits 1, as `generate` does there, and now names a branch that has
   commits.
