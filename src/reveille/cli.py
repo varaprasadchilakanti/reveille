@@ -32,7 +32,13 @@ from typer.main import get_command
 from typer.models import CommandFunctionType
 
 from reveille import __version__
-from reveille.config import OutputFormat, ReportConfig, ReportConfigKwargs, output_path
+from reveille.config import (
+    OutputFormat,
+    ReportConfig,
+    ReportConfigKwargs,
+    output_path,
+    parse_day,
+)
 from reveille.domain.models import ProgressEvent
 from reveille.domain.repositories import MAX_SEARCH_DEPTH
 from reveille.exceptions import (
@@ -1963,9 +1969,9 @@ def _parse_date(value: str, flag_name: str) -> datetime.date:
         typer.Exit: CANNOT_RUN if it is invalid or the last representable date.
     """
     try:
-        parsed = datetime.date.fromisoformat(value)
+        parsed = parse_day(value)
     except ValueError as exc:
-        _err(f"Error: {flag_name} must be in YYYY-MM-DD format, got '{value}'.")
+        _err(f"Error: {flag_name} must be a date in YYYY-MM-DD form, got '{value}'.")
         raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
     if parsed == datetime.date.max:
         # An inclusive end is read up to the next day, which does not exist.

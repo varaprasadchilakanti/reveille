@@ -13,6 +13,7 @@ import datetime
 import errno
 import json
 import os
+import re
 import stat
 import tomllib
 from pathlib import Path
@@ -168,6 +169,27 @@ class ReportConfigKwargs(TypedDict, total=False):
 
 #: Larger than any configuration a person writes; the file can come with a clone.
 _MAX_CONFIG_BYTES = 1_048_576
+
+
+#: The only date form taken; `date.fromisoformat` also reads `20200101` and ISO week dates.
+_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_day(text: str) -> datetime.date:
+    """Return the date `text` names in the form YYYY-MM-DD, and in no other.
+
+    Args:
+        text: The date as given.
+
+    Returns:
+        The date.
+
+    Raises:
+        ValueError: If `text` is not a valid YYYY-MM-DD date.
+    """
+    if not _DAY.fullmatch(text):
+        raise ValueError(f"not YYYY-MM-DD: {text!r}")
+    return datetime.date.fromisoformat(text)
 
 
 def output_path(text: str) -> Path:
@@ -379,7 +401,7 @@ def _parse_report_section(report: dict[str, Any]) -> dict[str, Any]:
     for field in ("since", "until"):
         if field in report:
             try:
-                kwargs[field] = datetime.date.fromisoformat(str(report[field]))
+                kwargs[field] = parse_day(str(report[field]))
             except ValueError as exc:
                 raise ConfigurationError(
                     f"Invalid '{field}' date in configuration file: "

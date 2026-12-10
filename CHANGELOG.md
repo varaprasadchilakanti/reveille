@@ -110,6 +110,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Changed
 
+- `--since` and `--until`, and `since` and `until` in `reveille.toml`, take only YYYY-MM-DD, as the
+  help says. `20200101` and ISO week dates such as `2020-W01-1` (2019-12-30) were read too; they
+  now exit 2, or are a configuration error in `reveille.toml`. Write `2020-01-01`. The error for an
+  impossible date such as `2020-02-30` now says it must be a date in that form.
 - Line counts are read by up to eight Git processes at once, no more than the CPUs Reveille may
   run on or a cgroup v2 CPU quota allows. On a 4,376-commit repository `generate` took 2.2 s
   instead of 6.2 s with 20 CPUs, 3.7 s instead of 5.6 s with two cores, and about as long as before
