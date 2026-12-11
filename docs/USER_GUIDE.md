@@ -259,7 +259,7 @@ which shape you have. Everything else stays, including `rank` in JSON and CSV, w
 It is off because it scores and tiers named people on the volume and regularity of commits and
 nothing else ([ADR 0010](adr/0010-ranking-is-opt-in.md); [The Ranking
 Algorithm](#the-ranking-algorithm)). In `reveille.toml`, `[ranking] enabled` must be a real
-boolean: `enabled = "false"` is a string, and Reveille refuses it.
+boolean: `enabled = "false"` is a string, and Reveille refuses it (exit 2).
 
 ### `--area-authors` and `--area-depth`
 
@@ -976,7 +976,7 @@ the least distorted by file type, generated code, or how a change is split. Line
 a vendored dependency, a lockfile or a reformatting pass can dwarf months of considered work.
 Recency is lowest because it is a property of the window rather than the person: weight it higher
 and a contributor's tier swings on the choice of end date. The weights are configurable and must sum
-to 1.0. Reveille exits with an error at startup if they do not.
+to 1.0. Reveille exits 2 at startup if they do not.
 
 The composite is converted to a percentile within the listed contributors, and the percentile
 sets the tier:
