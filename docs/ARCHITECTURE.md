@@ -201,6 +201,8 @@ default report.
 because `Commit.stats` shells out to `git diff` once per commit. A `git rev-list --no-merges`
 runs first and authenticates each record; the log reads the commits it listed, in chunks across
 up to eight processes when line counts are read ([ADR-0033](adr/0033-line-counts-are-read-in-chunks.md)).
+Without `-z` Git prints a rename and a path holding `=>` alike, so a commit whose file list holds
+`=>` is read once more with `-z`, in one further `git log` per read.
 Beside it runs a second `git log` that reads only `Co-authored-by` trailers
 ([ADR-0019](adr/0019-how-history-is-read.md), which supersedes
 [ADR-0004](adr/0004-single-pass-numstat-read.md)). Merge commits are always excluded

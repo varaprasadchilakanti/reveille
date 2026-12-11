@@ -28,7 +28,9 @@ Install and first run: [README](../README.md).
 
 **Reading.** A `git rev-list` lists the commits on the branch and in the window, and
 authenticates each record. `git log --numstat` reads those commits in chunks across up to eight Git
-processes, and no more than the CPUs Reveille may run on or a cgroup v2 CPU quota allows. A second
+processes, and no more than the CPUs Reveille may run on or a cgroup v2 CPU quota allows. A commit
+whose file list holds `=>`, as a rename's does, is read once more with `-z`, in one further Git
+process per read, so a path with those characters is not taken for a rename. A second
 `git log` reads only `Co-authored-by` trailers. `summary` skips line counts, so it is quicker than
 `generate`.
 

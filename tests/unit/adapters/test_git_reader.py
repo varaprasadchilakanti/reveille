@@ -21,12 +21,14 @@ from reveille.adapters.git_reader import (
     _Mailmap,
     _match_key,
     _normalise_github_noreply,
+    _numstat_by_commit,
     _parse_log_record,
     _parse_mailmap_line,
     _resolve_identity,
     _sum_numstat,
     _well_formed_shas,
 )
+from reveille.exceptions import RepositoryError
 
 
 def _expanded(values: list[str], mailmap: _Mailmap) -> set[str]:
@@ -506,3 +508,63 @@ def test_a_mailmap_entry_for_the_account_maps_its_legacy_address() -> None:
         "Ana Real",
         "ana@real.test",
     )
+
+
+@pytest.mark.unit
+def test_numstat_read_whole_takes_a_rename_s_destination() -> None:
+    a, b = "a" * 40, "b" * 40
+    tokens = [
+        a.encode(),
+        b"\n1\t0\tx => src/m.py",
+        b"0\t0\t",
+        b"d/old.py",
+        b"d/new.py",
+        b.encode(),
+        b"\n2\t1\tf",
+    ]
+
+    assert _numstat_by_commit(tokens, [a, b]) == {
+        a: [("x => src/m.py", 1, 0), ("d/new.py", 0, 0)],
+        b: [("f", 2, 1)],
+    }
+
+
+@pytest.mark.unit
+def test_numstat_read_whole_refuses_a_commit_out_of_order() -> None:
+    """A path named like a hash, where a file is due, cannot start a commit."""
+    a, b = "a" * 40, "b" * 40
+
+    with pytest.raises(RepositoryError, match="where another commit was due"):
+        _numstat_by_commit([a.encode(), b"\n1\t0\tf", b"c" * 40], [a, b])
+
+
+@pytest.mark.unit
+def test_numstat_read_whole_refuses_output_ending_inside_a_rename() -> None:
+    a = "a" * 40
+
+    with pytest.raises(RepositoryError, match="ended inside a rename"):
+        _numstat_by_commit([a.encode(), b"\n0\t0\t", b"d/old.py"], [a])
+
+
+@pytest.mark.unit
+def test_numstat_read_whole_refuses_output_that_leaves_out_the_last_commit() -> None:
+    a, b = "a" * 40, "b" * 40
+
+    with pytest.raises(RepositoryError, match="left out a commit"):
+        _numstat_by_commit([a.encode(), b"\n1\t0\tf"], [a, b])
+
+
+@pytest.mark.unit
+def test_numstat_read_whole_decodes_a_path_as_the_main_read_does() -> None:
+    a = "a" * 40
+
+    assert _numstat_by_commit([a.encode(), b"\n1\t0\tcaf\xe9.txt"], [a]) == {
+        a: [("caf\ufffd.txt", 1, 0)]
+    }
+
+
+@pytest.mark.unit
+def test_numstat_read_whole_counts_a_binary_file_as_zero_lines() -> None:
+    a = "a" * 40
+
+    assert _numstat_by_commit([a.encode(), b"\n-\t-\timage.png"], [a]) == {a: [("image.png", 0, 0)]}

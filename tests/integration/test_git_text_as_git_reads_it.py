@@ -211,8 +211,12 @@ def test_a_tag_name_with_a_line_separator_is_listed_whole(repo: Path) -> None:
     assert tags == ["v1\u2028rc"]
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="a Windows file name cannot hold '>'")
-@pytest.mark.xfail(strict=True, reason="TODO(git-read): numstat without -z prints both alike")
+_NO_ARROWS_ON_WINDOWS = pytest.mark.skipif(
+    sys.platform == "win32", reason="a Windows file name cannot hold '>'"
+)
+
+
+@_NO_ARROWS_ON_WINDOWS
 def test_a_directory_named_like_a_rename_is_its_own_path(repo: Path) -> None:
     (repo / "x => src").mkdir()
     (repo / "x => src" / "main.py").write_text("1\n2\n", encoding="utf-8")
@@ -222,6 +226,92 @@ def test_a_directory_named_like_a_rename_is_its_own_path(repo: Path) -> None:
     reader.read_commits(branch=None, since=None, until=None, exclude_authors=[])
 
     assert "x => src/main.py" in {stats.path for stats in reader.file_stats}
+
+
+def _file_lines(repo: Path, *exclude_paths: str) -> dict[str, tuple[int, int, int]]:
+    reader = GitReader(repo)
+    reader.read_commits(
+        branch=None, since=None, until=None, exclude_authors=[], exclude_paths=list(exclude_paths)
+    )
+    return {s.path: (s.commits, s.lines_added, s.lines_deleted) for s in reader.file_stats}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="needs a file system that keeps any byte")
+def test_a_renamed_file_whose_name_is_not_utf8_keeps_one_name(repo: Path, tmp_path: Path) -> None:
+    """The re-read decodes raw path bytes as the main read decodes quoted ones."""
+    (repo / os.fsdecode(b"caf\xe9.txt")).write_text("1\n", encoding="utf-8")
+    _commit(repo, "odd name")
+    (repo / os.fsdecode(b"caf\xe9.txt")).write_text("1\n2\n", encoding="utf-8")
+    _commit(repo, "changed")
+    _git(repo, "mv", os.fsdecode(b"caf\xe9.txt"), os.fsdecode(b"caf\xe9-2.txt"))
+    _commit(repo, "renamed")
+
+    files = _file_lines(repo)
+
+    assert set(files) == {"a", "caf\ufffd.txt", "caf\ufffd-2.txt"}
+    result = CliRunner().invoke(
+        app, ["generate", "--repo", str(repo), "-o", str(tmp_path / "report.html")]
+    )
+    assert result.exit_code == 0, result.output
+
+
+@_NO_ARROWS_ON_WINDOWS
+def test_a_name_status_read_of_an_arrow_path_is_not_read_again(repo: Path) -> None:
+    (repo / "x => src").mkdir()
+    (repo / "x => src" / "main.py").write_text("1\n", encoding="utf-8")
+    _commit(repo, "arrow")
+    reader = GitReader(repo)
+
+    reader.read_commits(branch=None, since=None, until=None, exclude_authors=[], name_status=True)
+
+    assert "x => src/main.py" in {stats.path for stats in reader.file_stats}
+
+
+@_NO_ARROWS_ON_WINDOWS
+def test_an_arrow_without_spaces_is_part_of_the_path(repo: Path) -> None:
+    (repo / "x=>y").mkdir()
+    (repo / "x=>y" / "f.py").write_text("1\n", encoding="utf-8")
+    _commit(repo, "tight arrow")
+
+    assert _file_lines(repo)["x=>y/f.py"] == (1, 1, 0)
+
+
+@_NO_ARROWS_ON_WINDOWS
+def test_a_directory_named_like_a_braced_rename_is_its_own_path(repo: Path) -> None:
+    (repo / "lib" / "{a => b}").mkdir(parents=True)
+    (repo / "lib" / "{a => b}" / "f.py").write_text("1\n2\n3\n", encoding="utf-8")
+    _commit(repo, "braces")
+
+    assert _file_lines(repo)["lib/{a => b}/f.py"] == (1, 3, 0)
+
+
+@_NO_ARROWS_ON_WINDOWS
+def test_a_rename_inside_a_directory_named_like_one_takes_its_destination(repo: Path) -> None:
+    (repo / "x => src").mkdir()
+    (repo / "x => src" / "old.py").write_text("1\n2\n", encoding="utf-8")
+    _commit(repo, "arrow")
+    _git(repo, "mv", "x => src/old.py", "x => src/new.py")
+    (repo / "x => src" / "new.py").write_text("1\n2\n3\n", encoding="utf-8")
+    _commit(repo, "renamed and changed")
+
+    files = _file_lines(repo)
+
+    assert files["x => src/new.py"] == (1, 1, 0)
+    assert files["x => src/old.py"] == (1, 2, 0)
+
+
+@_NO_ARROWS_ON_WINDOWS
+def test_an_excluded_path_stays_out_of_a_commit_read_again(repo: Path) -> None:
+    (repo / "x => src").mkdir()
+    (repo / "x => src" / "main.py").write_text("1\n", encoding="utf-8")
+    (repo / "vendor").mkdir()
+    (repo / "vendor" / "v.py").write_text("1\n", encoding="utf-8")
+    _commit(repo, "both")
+
+    files = _file_lines(repo, "vendor")
+
+    assert "x => src/main.py" in files
+    assert not any(path.startswith("vendor") for path in files)
 
 
 # Below: a value Git ends at a line feed alone, or keeps whole, that `splitlines` or `strip`

@@ -15,6 +15,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A path holding `=>`, such as a directory named `x => src`, was read as a rename and counted
+  under the wrong path (here `src`). Without `-z`, Git prints the two alike. A commit whose file
+  list holds `=>`, which includes every commit with a rename, is now read again with `-z`, where a
+  rename has its own fields, so hotspots and areas name the path as it is. This is one more Git
+  process per read, for those commits only, run after the history read rather than beside it.
 - `who-changed src/../src`, given relative from outside the repository or from its root, was refused
   as climbing out of the repository, and from a subdirectory `../../repo/src` was answered, though
   it leaves the repository and comes back through a directory of its name. A relative path is now
