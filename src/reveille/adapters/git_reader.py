@@ -1444,11 +1444,15 @@ class GitReader:
                 return name
         return None
 
-    def no_commits_reason(self) -> str:
+    def no_commits_reason(self, next_step: str = "Name one, for example --branch {name}.") -> str:
         """Say why an unborn HEAD gives nothing to read, naming a branch or tag with commits.
 
         A new orphan branch is unborn while the repository's other branches are not,
         and a mirror's commits may be held by tags alone.
+
+        Args:
+            next_step: The sentence after the reason, with `{name}` for the branch or tag,
+                so that a command without `--branch` suggests one that runs.
 
         Returns:
             One or two sentences.
@@ -1463,7 +1467,7 @@ class GitReader:
         holders = "other branches" if kind == "branch" else "tags"
         return (
             f"The current branch '{self._resolve_active_branch()}' has no commits yet; "
-            f"{holders} do. Name one, for example --branch {shell_word(name)}."
+            f"{holders} do. " + next_step.format(name=shell_word(name))
         )
 
     def commits_on_another_branch(self) -> str | None:

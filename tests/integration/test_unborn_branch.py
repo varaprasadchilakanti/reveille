@@ -46,6 +46,13 @@ def _run(repo: Path, command: list[str], tmp_path: Path) -> tuple[int, str]:
     return result.exit_code, " ".join(result.stderr.split())
 
 
+def _next_step(command: list[str], name: str) -> str:
+    """`validate` has no --branch, so it names a command that has one."""
+    if command[0] == "validate":
+        return f"`reveille summary --branch {name}` reads that one."
+    return f"Name one, for example --branch {name}."
+
+
 @pytest.mark.parametrize("command", _COMMANDS, ids=lambda c: c[0])
 def test_an_orphan_branch_names_a_branch_with_commits(
     repo: Path, tmp_path: Path, command: list[str]
@@ -55,7 +62,8 @@ def test_an_orphan_branch_names_a_branch_with_commits(
     assert code == ExitCode.NEGATIVE, stderr
     assert (
         "The current branch 'fresh' has no commits yet; other branches do. "
-        "Name one, for example --branch main." in stderr
+        + _next_step(command, "main")
+        in stderr
     )
     assert "contains no commits" not in stderr
 
@@ -72,8 +80,8 @@ def test_with_no_other_branch_it_names_a_tag_with_commits(
 
     assert code == ExitCode.NEGATIVE, stderr
     assert (
-        "The current branch 'fresh' has no commits yet; tags do. "
-        "Name one, for example --branch v1." in stderr
+        "The current branch 'fresh' has no commits yet; tags do. " + _next_step(command, "v1")
+        in stderr
     )
     assert "contains no commits" not in stderr
 

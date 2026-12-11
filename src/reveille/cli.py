@@ -1791,8 +1791,12 @@ def validate(
     try:
         reader.read_commits(branch=None, since=None, until=None, exclude_authors=[])
     except EmptyRepositoryError as exc:
-        # The reader says whether other branches have commits, as `generate` shows.
-        _err(f"Error: {exc}")
+        # `validate` checks the current branch only and has no --branch, so the reader's
+        # next step names a command that reads another.
+        reason = str(exc)
+        if reason == reader.no_commits_reason():
+            reason = reader.no_commits_reason("`reveille summary --branch {name}` reads that one.")
+        _err(f"Error: {reason}")
         raise typer.Exit(code=ExitCode.NEGATIVE) from None
     except ReveilleError as exc:
         _err(f"Error: {exc}")
