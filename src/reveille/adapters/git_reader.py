@@ -1917,11 +1917,14 @@ class GitReader:
         Raises:
             RepositoryError: If Git cannot read them, or writes what was not asked.
         """
-        shas = [
-            sha
-            for sha in (_record_sha(record) for record in records if _names_an_arrow(record))
-            if sha in trusted
-        ]
+        # Once each: a forged record can repeat a hash, and Git lists a repeated one once.
+        shas = list(
+            dict.fromkeys(
+                sha
+                for sha in (_record_sha(record) for record in records if _names_an_arrow(record))
+                if sha in trusted
+            )
+        )
         if not shas:
             return {}
         args = ["-z", *("--format=%H" if arg == _LOG_FORMAT else arg for arg in listed_args)]
