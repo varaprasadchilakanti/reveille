@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import socket
+import stat
 import subprocess
 import threading
 from collections.abc import Iterator
@@ -155,7 +156,10 @@ def _partial_clone_missing_a_blob(repo: Path, port: int) -> str:
     blob = subprocess.run(
         ["git", "rev-parse", "HEAD:src/a.py"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout.strip()
-    (repo / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+    loose = repo / ".git" / "objects" / blob[:2] / blob[2:]
+    # Git writes objects read-only, and Windows does not remove a read-only file.
+    loose.chmod(stat.S_IWRITE | stat.S_IREAD)
+    loose.unlink()
     _git(repo, "config", "core.repositoryformatversion", "1")
     _git(repo, "config", "extensions.partialClone", "origin")
     _git(repo, "config", "remote.origin.promisor", "true")

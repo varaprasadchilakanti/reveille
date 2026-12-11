@@ -106,10 +106,20 @@ def test_no_runtime_dependency_is_copyleft(package: str) -> None:
     assert not _COPYLEFT.search(found), f"{package}: {found}"
 
 
-def test_typer_carries_click_s_licence_beside_its_copy() -> None:
-    licence = Path(importlib.metadata.distribution("typer").locate_file("typer/_click/LICENSE.txt"))
+def _click_licence() -> str:
+    """Return the licence of the Click that Typer runs on.
 
-    text = licence.read_text(encoding="utf-8")
+    Typer 0.27 bundles Click as `typer._click`, with Click's licence beside it; an earlier
+    Typer, as at the dependency floors, requires Click as a package of its own.
+    """
+    bundled = Path(importlib.metadata.distribution("typer").locate_file("typer/_click/LICENSE.txt"))
+    if bundled.is_file():
+        return bundled.read_text(encoding="utf-8")
+    return _licence_text(importlib.metadata.distribution("click"))
+
+
+def test_the_click_typer_runs_on_carries_its_bsd_3_licence() -> None:
+    text = _click_licence()
 
     assert "Redistribution and use in source and binary forms" in text
     assert "Neither the name" in text
