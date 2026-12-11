@@ -15,6 +15,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A path holding `=>`, such as a directory named `x => src`, was read as a rename and counted
+  under the wrong path (here `src`). Without `-z`, Git prints the two alike. A commit whose file
+  list holds `=>`, which includes every commit with a rename, is now read again with `-z`, where a
+  rename has its own fields, so hotspots and areas name the path as it is. This is one more Git
+  process per read, for those commits only, run after the history read rather than beside it.
 - `who-changed src/../src`, given relative from outside the repository or from its root, was refused
   as climbing out of the repository, and from a subdirectory `../../repo/src` was answered, though
   it leaves the repository and comes back through a directory of its name. A relative path is now
@@ -126,7 +131,7 @@ before 0.8.0 predate the convention and are left as they were released.
   instead of 6.2 s with 20 CPUs, 3.7 s instead of 5.6 s with two cores, and about as long as before
   with one (Linux; macOS and Windows not measured). The commits and line counts read are the same.
 - The User Guide no longer says the exit codes change only with a major version: before 1.0 a
-  minor release may change when one is returned, and the CHANGELOG says so. It now also states
+  minor release may change which code a case exits with, and the CHANGELOG says so. It now also states
   that a pipe closed early, as by `| head`, exits 0.
 - The README lists the commands in a table; each command's details are in the User Guide.
 - A command writes UTF-8 to a pipe or a file whatever the locale's encoding; a terminal keeps
@@ -166,7 +171,7 @@ before 0.8.0 predate the convention and are left as they were released.
   took the date of the commit after it instead. `state` now counts such a branch and does not call
   it quiet; `brief` skips the commit, as `generate` does, but says nothing of it. When the current
   commit is the one, `state` shows no last commit date and calls no branch quiet. `SECURITY.md`
-  listed the crash on a forged timestamp as closed in 0.8.0; that fix covered the history read of
+  listed the crash on a forged commit date as closed in 0.8.0; that fix covered the history read of
   `generate` and `summary`, and `SECURITY.md` now says so.
 - A `.mailmap` line that Git reads as a comment could map one person's commits to another: Reveille
   also ended a line at U+2028, a form feed and other separators, so the text after one became a

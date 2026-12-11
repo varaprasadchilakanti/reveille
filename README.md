@@ -48,8 +48,7 @@ run ([exit codes](https://github.com/varaprasadchilakanti/reveille/blob/main/doc
 [`llms.txt`](https://github.com/varaprasadchilakanti/reveille/blob/main/llms.txt) indexes the
 documentation.
 
-It reads clones from GitHub, GitLab, Bitbucket or a self-hosted server; SHA-256 repositories and
-partial clones are refused. The report shows a commit calendar heatmap, weekly activity, how
+It reads clones from GitHub, GitLab, Bitbucket or a self-hosted server. The report shows a commit calendar heatmap, weekly activity, how
 commits are spread across contributors, where change concentrates and a per-contributor table; the
 figures are also JSON or CSV. `state`, `brief`, `summary` and `who-changed` answer single questions
 as text or JSON; the first three also give Markdown, and `state` and `brief` one line.
@@ -68,7 +67,7 @@ covers the threat model and how to verify a release.
 
 Limits: Reveille switches off only the Git settings its reads were found to use, so a repository
 whose `.git` came from someone else may still run one. `git clone` does not copy `.git/config`; a
-copied directory or an archive does. Refused: a partial clone (`git clone --filter`), because
+copied directory or an archive does. Reveille refuses a partial clone (`git clone --filter`), because
 reading it would make Git fetch; a SHA-256 repository, for now, because the library Reveille reads
 it with cannot parse its references; and a repository whose `.git/config` sets `core.worktree` to
 another directory, since the report would describe that directory and be written into it.
@@ -159,7 +158,7 @@ to `.gitignore`, or write it elsewhere with `--output`. The header, summary card
 repository profile and contributor table are plain HTML; the other charts need JavaScript.
 
 ```bash
-reveille generate --since 2024-01-01 --until 2024-12-31   # a date range
+reveille generate --since 2024-01-01 --until 2024-12-31   # a window
 reveille generate --output /tmp/q4-report.html            # another path (outside the repository: written, with a warning)
 reveille generate --repo /path/to/repository              # another repository
 reveille init                                             # write an annotated reveille.toml
@@ -321,7 +320,7 @@ records why the maintainer is neither controller nor processor under the GDPR (w
 since commit author names and addresses are personal data) and who is responsible for what. It is
 research, not legal advice.
 [PRIVACY.md](https://github.com/varaprasadchilakanti/reveille/blob/main/PRIVACY.md) is a notice
-for *contributors to this project*, not for users of the tool.
+for *contributors to this project*, not for people who run Reveille.
 
 ---
 
@@ -329,8 +328,8 @@ for *contributors to this project*, not for users of the tool.
 
 Reveille is released under the [Apache License, Version 2.0](https://github.com/varaprasadchilakanti/reveille/blob/main/LICENSE).
 Copyright 2026 Vara Prasad Chilakanti. The software is provided "AS IS"; sections 7 and 8 of the
-licence disclaim warranty and limit liability as far as applicable law allows. Versions up to and including 0.7.0 were released
-under the MIT License, and anything obtained under it stays under it; see
+licence disclaim warranty and limit liability as far as applicable law allows. Versions up to and
+including 0.7.0 were released under the MIT License, and anything obtained under it stays under it; see
 [ADR 0007](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/adr/0007-apache-2-0-licence.md).
 
 Git is a trademark of the Software Freedom Conservancy. Reveille is not affiliated with

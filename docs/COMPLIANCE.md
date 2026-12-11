@@ -16,10 +16,11 @@ of a commercial activity.
 Every conclusion rests on these facts:
 
 - It runs entirely on the user's own machine: no telemetry, no server, no account. It makes no
-  outbound call of its own, and the maintainer never receives anything. It runs Git, with signature checking,
-  fsmonitor and (for `state`) repository-defined content filters switched off. Git obeys the
-  repository's other `.git/config` settings; see the Threat Model in [SECURITY.md](../SECURITY.md).
-- It reads commit metadata (object name, author name and address, timestamp), the
+  outbound call of its own, and the maintainer never receives anything. It runs Git with signature
+  checking, fsmonitor and (for `state`) repository-defined content filters switched off. Git obeys
+  the repository's other `.git/config` settings; see the Threat Model in
+  [SECURITY.md](../SECURITY.md).
+- It reads commit metadata (object name, author name and address, commit date), the
   `Co-authored-by` trailers (names and addresses of people credited), and, per file in each
   commit, the **path and the number of lines added and deleted**, as `git log --numstat` reports
   them; for `reveille state`, the working tree's paths and their status letters, the current
@@ -48,15 +49,15 @@ determines neither: the user chooses a repository, runs the command, and decides
 the report. A processor "processes personal data on behalf of the controller" (Art. 4(8)); the
 maintainer processes nothing, because no data reaches them.
 
-The maintainer is therefore neither controller nor processor for the tool's operation. The user
+The maintainer is therefore neither controller nor processor for Reveille's operation. The user
 is the controller, who determines which lawful basis applies and whether any employment or
 works-council rule does; this document does not answer either. Recital 78 only
 says software producers "should be encouraged" to consider data protection in design, while
 Art. 25's binding obligations fall on the controller.
 
-For you as a user: the generated report contains contributor names and email addresses. If you
-circulate it, you are handling personal data, and that is your responsibility, not the tool's.
-`--exclude-author` removes a person, matching the value you give plus every identity a `.mailmap`
+A generated report contains contributor names and email addresses. Circulating it is handling
+personal data, and that responsibility lies with whoever circulates it, not with Reveille.
+`--exclude-author` removes a person, matching the value given plus every identity a `.mailmap`
 ties to it, and warns on stderr if it matched nothing.
 
 `--hide-emails` does not take a report outside the GDPR. Names stay, and Art. 4(1) names "a name"
@@ -94,7 +95,7 @@ This list is not complete and is not legal advice.
 
 The ICO states that all its data protection provisions are in force. They change the duties of
 controllers, such as acknowledging complaints within 30 days; the maintainer is not a controller for
-the tool's operation. The ICO's guidance on monitoring workers is under review as a result.
+Reveille's operation. The ICO's guidance on monitoring workers is under review as a result.
 
 ## EU Cyber Resilience Act — Regulation (EU) 2024/2847
 
@@ -145,13 +146,15 @@ execute operations", and that the capacity to infer must "transcend basic data p
 Counting commits and applying human-authored thresholds is rules defined by natural persons: no
 model, no learning, no adaptiveness.
 
-Reveille is not an AI system: every figure is fixed arithmetic. If you feed its output into a model or AI agent that ranks, scores or selects people at work, that system is yours, and it may be high-risk under Annex III point 4 of the EU AI Act.
+Reveille is not an AI system: every figure is fixed arithmetic. A model or AI agent that takes its
+output and ranks, scores or selects people at work is its operator's own system, and may be
+high-risk under Annex III point 4 of the EU AI Act.
 
 An employer using the opt-in ranking to evaluate workers would be doing what Annex III
 point 4(b) lists as high-risk for AI systems: "to monitor and evaluate the performance and
 behaviour of persons" in work relationships. The figures measure the volume and regularity of
-commits, not anyone's performance; they are not fit for that use. The score, tier and designation are off by default
-([ADR 0010](adr/0010-ranking-is-opt-in.md)). The JSON and CSV outputs still carry a `rank`
+commits, not anyone's performance, and are not fit for that use. The score, tier and designation
+are off by default ([ADR 0010](adr/0010-ranking-is-opt-in.md)). The JSON and CSV outputs still carry a `rank`
 column, in table order: by commits, or by score with `--ranking`.
 
 ## US export control
@@ -177,7 +180,8 @@ the palette's contrast. No conformance audit has been done.
 ## India — DPDP Act 2023
 
 The maintainer is based in India, and s.3(a) applies the Act to processing within India without
-requiring the data subject to be there. Section 3(c)(ii)(A) says the Act does not apply to personal data "made or caused to be made
+requiring the data subject to be there. Section 3(c)(ii)(A) says the Act does not apply to personal
+data "made or caused to be made
 publicly available by ... the Data Principal to whom such personal data relates". The name and
 address in commits a contributor pushed to a public repository, and their own `Signed-off-by`,
 fit those words. Data a contributor did not publish themselves (a `Co-authored-by` trailer
@@ -185,10 +189,10 @@ naming someone else, a `.mailmap` entry, a private report) does not obviously fi
 handled as if the Act applies. The DPDP Rules 2025 (G.S.R. 846(E), 13 November 2025) commence
 in three steps: rules 1, 2 and 17 to 21 on publication, rule 4 one year later, and rules 3, 5 to
 16, 22 and 23 eighteen months later (rule 1(2) to (4)). The notification commencing the Act's
-own sections has not been read from an official source, so no date is given for them here. The
-tool sends nothing anywhere. Contributor licence acceptance is recorded as a tick in a
-pull request plus a `Signed-off-by` trailer, both published by the contributor. No register, no
-database, no third-party service is kept. See [PRIVACY.md](../PRIVACY.md).
+own sections has not been read from an official source, so no date is given for them here. Reveille
+sends nothing anywhere. Contributor licence acceptance is recorded as a tick in a
+pull request plus a `Signed-off-by` trailer, both published by the contributor. No register, database or
+third-party service is kept. See [PRIVACY.md](../PRIVACY.md).
 
 ## Third-party code
 
@@ -229,11 +233,14 @@ file beside it.
 Each permits use, modification and redistribution with its notice kept. None is copyleft, so
 none places a condition on Reveille's own licence.
 
+`tests/unit/test_dependency_licences.py` holds this table to the installed packages: each row must
+match the package's `License-Expression`, else its `License` field, else its licence file, and a
+runtime package in `poetry.lock` with no row, or with a copyleft licence, fails it.
+
 ## Liability
 
 Apache-2.0 §§7-8 disclaim warranty and limit liability as far as applicable law allows; §8 itself
-excepts what "applicable law" requires. Under §9, anyone
-offering paid support on top of Reveille acts "on their own behalf and on their sole
+excepts what "applicable law" requires. Under §9, anyone offering paid support on top of Reveille acts "on their own behalf and on their sole
 responsibility".
 
 ## Sources

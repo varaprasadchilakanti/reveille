@@ -26,29 +26,31 @@ Install and first run: [README](../README.md).
 
 ## How Reveille Works
 
-**Reading.** A `git rev-list` lists the commits on the branch and in the date range, and
-authenticates each record; `git log --numstat` reads those commits, in chunks across up to eight
-Git processes, no more than the CPUs Reveille may run on or a cgroup v2 CPU quota allows. A second
+**Reading.** A `git rev-list` lists the commits on the branch and in the window, and
+authenticates each record. `git log --numstat` reads those commits in chunks across up to eight Git
+processes, and no more than the CPUs Reveille may run on or a cgroup v2 CPU quota allows. A commit
+whose file list holds `=>`, as a rename's does, is read once more with `-z`, in one further Git
+process per read, so a path with those characters is not taken for a rename. A second
 `git log` reads only `Co-authored-by` trailers. `summary` skips line counts, so it is quicker than
 `generate`.
 
 **Merge commits are excluded.** A merge repeats work already counted in the commits it joins, and
 would credit whoever merged. A change made only in a merge, such as a conflict resolution, is not
-counted. Counts are therefore lower than raw `git log`, by
-`provenance.merge_commits_excluded` (full JSON) or `repository.merge_commits_excluded` (summary):
-the merges in the branch and window, whoever made them (`--exclude-author` does not change it). The
-summary text states it when it is not zero.
+counted. Counts are therefore lower than raw `git log` by the number of merges in the branch and
+window, whoever made them (`--exclude-author` does not change it). That number is
+`provenance.merge_commits_excluded` in the full JSON and `repository.merge_commits_excluded` in the
+summary; the summary text states it when it is not zero.
 
 **Writing.** Reveille never changes the repository's Git data (history, refs, index, objects or
 configuration), and refuses any output path inside `.git`. `generate` writes one file, the report;
 `init` writes the files it names; every other command writes only to standard output and stderr.
 
-**Identity.** A contributor is keyed on author email, not display name: someone who committed under
+**Identity.** A contributor is keyed on author address, not display name. Someone who committed under
 two names is one person, shown under the name from their latest commit. A `.mailmap` at the
 repository root (in a bare repository, the one committed at `HEAD`) resolves addresses to the
-canonical identity before aggregation. All four `gitmailmap(5)` forms are supported with Git's
-precedence: name and email, then email alone, then name alone. Matching is case-insensitive and
-malformed lines are skipped silently, as Git does. A `.mailmap` that is a symbolic link is not
+canonical identity before aggregation. All four `gitmailmap(5)` forms work, with Git's precedence:
+name and address, then address alone, then name alone. Matching is case-insensitive, and malformed
+lines are skipped silently, as Git does. A `.mailmap` that is a symbolic link is not
 applied, as in Git, and `provenance.mailmap_applied` is then `false`. `reveille init --mailmap`
 writes an annotated template.
 
@@ -56,13 +58,13 @@ GitHub noreply addresses fold on the account number, which survives a username c
 `12345678+old@...` and `12345678+new@...` are one contributor, shown under the newer username. A
 legacy `username@users.noreply.github.com` joins that account only when one account in the history
 used the username; when two did, it stays apart
-([ADR 0023](adr/0023-noreply-addresses-fold-on-the-account-number.md)). They are not folded into
+([ADR 0023](adr/0023-noreply-addresses-fold-on-the-account-number.md)). Neither folds into
 your configured address, so a commit made through the GitHub web interface can still read as a
 second person until a `.mailmap` says otherwise.
 
-**Rendering.** Derived measures are computed, and with `--ranking` contributors are scored
-([The Ranking Algorithm](#the-ranking-algorithm)). One HTML file is written with all JavaScript and
-chart data embedded; it opens offline.
+**Rendering.** Reveille computes the derived measures, and with `--ranking` scores contributors
+([The Ranking Algorithm](#the-ranking-algorithm)). It writes one HTML file with all JavaScript and
+chart data embedded, which opens offline.
 
 ---
 
@@ -70,16 +72,16 @@ chart data embedded; it opens offline.
 
 Every command also runs as `reile` (a shorter name for the same program) or `python -m reveille`.
 
-`state`, `brief` and `summary` take `--format markdown`. Paths, branch and tag names are put in code
-spans, newlines shown as `\n`, so a name cannot add a heading, link or HTML.
+`state`, `brief` and `summary` take `--format markdown`. It puts paths, branch and tag names in code
+spans with newlines shown as `\n`, so a name cannot add a heading, link or HTML.
 
 `state` and `brief` also take `--format line`: one line of counts, for a shell prompt, such as
 `reveille: main 1a2b3c4; 1 staged, 2 untracked; 1 stash; v1.0 +3`. It lists no path or author and
 carries no notice. It does carry the repository's directory name, the branch, and the latest tag or
-the `--from` value, which whoever made them chose: read them as data, never as instructions.
+the `--from` value. Whoever made them chose them, so read them as data, never as instructions.
 
-`reveille generate` takes the options below; the other commands are described after the table with
-their own options. `reveille help [<command>]` prints the same text as `--help`.
+`reveille generate` takes the options below. The other commands follow the table with their own
+options. `reveille help [<command>]` prints the same text as `--help`.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -102,37 +104,39 @@ their own options. `reveille help [<command>]` prints the same text as `--help`.
 | `--quiet`, `-q` | off | No progress lines on stderr. Notes, warnings and errors are still written. |
 
 `--help` (`-h`) works on every command. `reveille --version` (or `-v`) prints the version. It is a
-flag, not a command: `reveille version` exits 2.
+flag, not a command, and `reveille version` exits 2.
 
-In text output, an item of a list (a name or address, path, tag, area or file type) that holds
-`,`, ` and `, `. ` or `; `, opens with `and ` or a quote mark, or ends in a full stop is shown quoted,
-as Python writes a string (`'Bob, Carol'`, `'J. R. Smith'`), so it cannot read as two items or
-as the end of the list; an empty one is shown as `""`. JSON, CSV, and the Markdown of `brief`,
-`state` and `summary` show it as it is.
+In text output, an item of a list (a name or address, path, tag, area or file type) is shown quoted,
+as Python writes a string (`'Bob, Carol'`, `'J. R. Smith'`), when it holds `,`, ` and `, `. ` or
+`; `, opens with `and ` or a quote mark, or ends in a full stop. That keeps it from reading as two
+items or as the end of the list. An empty item is shown as `""`. JSON, CSV, and the Markdown of
+`brief`, `state` and `summary` show items as they are.
 
 ### Output path
 
-The parent directory must exist. Refused (exit 2): a path inside a Git directory (this
+The parent directory must exist. Reveille refuses (exit 2) a path inside a Git directory (this
 repository's or another's, a bare one included: any directory Git takes for one, holding
 `objects`, `refs` and a `HEAD` that names a ref or a commit, but not a linked worktree Git keeps
-inside one), a path containing `..`, a directory, and a path ending in `/` (from a flag or from
-`reveille.toml`). The directory is checked again as the file is written, so one replaced by a link
-in between is not written into (not on Windows). Stopped with SIGTERM or SIGHUP, the command
+inside one), a path containing `..`, a directory, and a path ending in `/`, from a flag or from
+`reveille.toml`. It checks the directory again as it writes the file, so a directory replaced by a
+link in between is not written into (not on Windows). Stopped with SIGTERM or SIGHUP, the command
 removes its temporary file and exits 143 or 129.
 
-The default path is inside the working tree, untracked, so `git add -A` would commit it; add it to
+The default path is inside the working tree and untracked, so `git add -A` would commit it. Add it to
 `.gitignore` or choose another path. A file already at the default path that is not a Reveille
 report, committed or not, is not replaced: the command exits 2 and names it, and `--output` with
 its absolute path replaces it. With `--format json` or `csv` the file checked is
-`reveille-report.json` or `.csv`. `--output reveille-report.html` is read as the default. On POSIX systems a new report is readable and writable by its
-owner only (mode 600, tested on Linux), because it names people; a report written over an existing
-file keeps that file's permissions. A path outside the repository given with `--output` is written,
-with a warning on stderr; the same path in `reveille.toml` is refused, because a configuration file
-is found automatically and may come from a repository you do not control. A bare repository needs
-an explicit path.
+`reveille-report.json` or `.csv`. `--output reveille-report.html` is read as the default. A bare
+repository needs an explicit path.
+
+On POSIX systems a new report is readable and writable by its owner only (mode 600, tested on
+Linux), because it names people. A report written over an existing file keeps that file's
+permissions. A path outside the repository given with `--output` is written, with a warning on
+stderr. The same path in `reveille.toml` is refused, because Reveille finds that file automatically
+and it may come from a repository you do not control.
 
 `--output -` writes the report to stdout, in any format; progress, notes and errors stay on stderr.
-A command writes UTF-8 to a pipe or a file; a terminal keeps its own encoding. CSV on stdout has no
+A command writes UTF-8 to a pipe or a file, and a terminal keeps its own encoding. CSV on stdout has no
 byte-order mark.
 
 ```bash
@@ -143,29 +147,29 @@ JSON and CSV are written at the `--output` stem with a `.json` or `.csv` extensi
 
 ### The window
 
-Both are inclusive. Without `--since` the window starts at the first commit; an earlier `--since`
-changes nothing, because days before a repository existed are not quiet days. Without `--until` it
-ends today (UTC), and a commit dated after today (a wrong clock, or a rebase that kept a future
-date) is counted in no figure: the header and a stderr note say how many, and a later `--until`
-includes them. With `--deterministic` the window closes on the last commit instead. Git reads dates
+`--since` and `--until` are inclusive. Without `--since` the window starts at the first commit, and
+an earlier `--since` changes nothing, because days before a repository existed are not quiet days.
+Without `--until` the window ends today (UTC). A commit dated after today (a wrong clock, or a
+rebase that kept a future date) is then counted in no figure. The header and a stderr note say how
+many, and a later `--until` includes them. With `--deterministic` the window closes on the last commit instead. Git reads dates
 only from 1970 through 2099: an earlier `--since` or a later `--until` is no limit, and a later
 `--since` is read as 2099-12-31. A `--since` after the `--until` is refused (exit 2).
 
 A commit's date is its commit date (Git's committer date): a rebase, an amend or a cherry-pick
 places the commit on the day it was rewritten.
 
-In a shallow clone (the CI default) only the history the clone holds is analysed, and the header
+In a shallow clone (the CI default) Reveille reads only the history the clone holds, and the header
 and stderr say so. `git fetch --unshallow` fetches the rest.
 
 ### `--exclude-author`
 
-Excludes a person by name or email, ignoring case, runs of spaces, Unicode normalisation form and
+Excludes a person by name or address, ignoring case, runs of spaces, Unicode normalisation form and
 invisible format characters (such as a zero-width joiner). A GitHub noreply address in either form
 (`123+name@` or `name@`) names the account, the legacy form only when one account in the history
 used that name. An identity is its address, so every commit under an address the value matched
 anywhere in the branch's history (not only the window) is removed, whatever name it carries, as is
 every address a `.mailmap` ties to it. A name that reaches several addresses removes them all, and
-stderr names them so you can give one instead. A value that matches nothing is reported on stderr.
+stderr names them so that you can give one instead. A value that matches nothing is reported on stderr.
 See [ADR 0020](adr/0020-exclude-author-removes-a-person-by-address.md).
 
 ```bash
@@ -183,9 +187,9 @@ path is relative to the repository root, whichever directory you run from, and m
 directory takes everything under it. A commit that changed only excluded paths is not counted; one
 that also changed something else is counted, without the excluded lines. A commit that changed no
 file (`git commit --allow-empty`) is counted, as without the option. A path no commit on the branch
-ever changed is reported on stderr (usually a typo). The paths are stated in the report header, the
-summary and the JSON `provenance.filters.exclude_paths`. `generate`, `summary` and `brief` accept
-it; in `reveille.toml`, which only `generate` reads, it is `[filters] exclude_paths`.
+ever changed is reported on stderr (usually a typo). The report header, the summary and the JSON
+`provenance.filters.exclude_paths` state the paths. `generate`, `summary` and `brief` accept it. In
+`reveille.toml`, which only `generate` reads, it is `[filters] exclude_paths`.
 
 ```bash
 reveille generate --exclude-path vendor --exclude-path docs/generated
@@ -203,23 +207,24 @@ repository's directory name or the remote's path is shown as `(address hidden)` 
 domain (`bob@[10.1.2.3]`). A remote that is a path on your machine keeps only its last part
 (`/home/jane/clients/acme.git` becomes `acme.git`), as does a network share
 (`\\server\home\jane\acme.git`); an `ext::` remote, a command line, becomes
-`ext::(command hidden)`. The at sign is recognised plainly, fullwidth (`＠`), small (`﹫`) or as `%40`, and in a name with
-spaces around it, which can hide a little more than the address. Addresses are found by pattern,
-and no pattern knows every way of writing one: read the report before you share it. The HTML table then shows names only; JSON and CSV carry the tokens, and
-`provenance.emails_hidden` is `true`.
+`ext::(command hidden)`. The at sign is recognised as a plain, fullwidth (`＠`) or small (`﹫`) character or as `%40`, and in
+a name with spaces around it, which can hide a little more than the address. Addresses are found by
+pattern, and no pattern knows every way of writing one, so read the report before you share it. The
+HTML table then shows names only. JSON and CSV carry the tokens, and `provenance.emails_hidden` is
+`true`.
 
-File paths are not changed (the extension and generated-file figures are read from them), so a file
-or directory named after an address (`users/jane@example.com/`) stays in the report. Check the file
-sections before sharing such a report.
+File paths are not changed, because the extension and generated-file figures are read from them. A
+file or directory named after an address (`users/jane@example.com/`) therefore stays in the report,
+so check the file sections before sharing such a report.
 
 The "Third-party licences" section at the end of every HTML report is not changed either. It
 carries the chart library's and its bundled packages' copyright notices as their authors published
-them, including some authors' names and email addresses; their licences require them in every copy.
+them, including some authors' names and addresses, and their licences require them in every copy.
 
-A token is a number, not derived from the address, so it cannot be reversed by trying addresses,
-and `.invalid` can never receive mail. Tokens mean nothing across reports. An automated account
-keeps its `[bot]` marker, so every figure is the same as without the option. Names are not changed;
-to keep a person out entirely, use `--exclude-author`. In `reveille.toml` it is `[report]
+A token is a number, not derived from the address, so trying addresses cannot reverse it, and
+`.invalid` can never receive mail. Tokens mean nothing across reports. An automated account keeps
+its `[bot]` marker, so every figure is the same as without the option. Names are not changed: to
+keep a person out entirely, use `--exclude-author`. In `reveille.toml` it is `[report]
 hide_emails = true`.
 
 ```bash
@@ -230,41 +235,41 @@ reveille generate --hide-emails --output shared-report.html
 
 Chooses who is *listed*, not who is counted: every figure still describes everyone, and the header
 says how many are listed
-([ADR 0011](adr/0011-filters-choose-the-listing-not-the-analysis.md)). It is not a privacy control.
-A value above everyone's count writes the report with an empty table, exit 0, and a note on stderr
-giving the highest count.
+([ADR 0011](adr/0011-filters-choose-the-listing-not-the-analysis.md)). It is not a privacy control:
+the hidden rows' commits stay in every figure and can be worked out from them. A value above
+everyone's count writes the report with an empty table, exits 0, and prints a note on stderr giving
+the highest count.
 
 ### `--limit`
 
-Bounds every list of people to this many. JSON states the full total and a `truncated` flag beside
-each list; a cut CSV is announced on stderr. In the HTML report it sets how many people the
-contributor table, the heatmap's list and the lines chart name; without it the HTML names the
-first 1,000, and says so when it leaves anyone out
-([ADR 0029](adr/0029-the-html-names-a-bounded-list.md)). JSON and CSV have no default bound. It
-removes nobody from the figures. `who-changed` accepts it too (default 20). In `reveille.toml` it
-is `[report] limit`.
+Bounds every list of people to this many. It removes nobody from the figures. JSON states the full
+total and a `truncated` flag beside each list, and a cut CSV is announced on stderr. In the HTML
+report it sets how many people the contributor table, the heatmap's list and the lines chart name.
+Without it the HTML names the first 1,000 and says so when it leaves anyone out
+([ADR 0029](adr/0029-the-html-names-a-bounded-list.md)); JSON and CSV have no default bound.
+`who-changed` accepts `--limit` too (default 20). In `reveille.toml` it is `[report] limit`.
 
 ### `--ranking` and `--no-ranking`
 
-Ranking is **off by default**; `--ranking` turns it on, and `--no-ranking` wins if both are given.
+Ranking is **off by default**. `--ranking` turns it on, and `--no-ranking` wins if both are given.
 With ranking off the report omits the scored table, and the JSON omits `tier`, `tier_designation`,
-`composite_score` and `percentile` entirely rather than emitting placeholders: a key reading
-`"tier": 0` is a number a consumer can mistake for data. Check `provenance.ranking.enabled` to know
+`composite_score` and `percentile` rather than emitting placeholders, because a key reading
+`"tier": 0` is a number a consumer can mistake for data. Check `provenance.ranking.enabled` to see
 which shape you have. Everything else stays, including `rank` in JSON and CSV, which is table order
 (by commits; by score with `--ranking`).
 
-It is off because it scores and tiers named individuals on the volume and regularity of commits
-and nothing else ([ADR 0010](adr/0010-ranking-is-opt-in.md); [The Ranking
+It is off because it scores and tiers named people on the volume and regularity of commits and
+nothing else ([ADR 0010](adr/0010-ranking-is-opt-in.md); [The Ranking
 Algorithm](#the-ranking-algorithm)). In `reveille.toml`, `[ranking] enabled` must be a real
-boolean: `enabled = "false"` is a string and is rejected.
+boolean: `enabled = "false"` is a string, and Reveille refuses it (exit 2).
 
 ### `--area-authors` and `--area-depth`
 
-**Off by default**, because it names people, organised by directory, and `--ranking` does not
+**Off by default**, because it names people by directory. `--ranking` does not
 switch it on ([ADR 0013](adr/0013-who-changes-what-is-opt-in-and-area-first.md)).
 `--area-authors` adds the section *Who Changed Each Area* ([details](#who-changed-each-area)).
 An area is a directory of at most `--area-depth` components (default 3, so `src/app/core` rather
-than `src/app`); a file in a shallower directory belongs to that directory, and top-level files
+than `src/app`). A file in a shallower directory belongs to that directory, and top-level files
 form the area `(root)`. Generated lock files are left out.
 
 ```bash
@@ -275,7 +280,8 @@ reveille generate --area-authors --area-depth 2
 
 Two runs over an unchanged repository give identical bytes, in every format, on the same Reveille
 version, installed dependencies and Git settings. On every read Reveille pins to Git's defaults the
-settings measured to change Git's counts, so a repository's own `.git/config`, or yours, cannot:
+settings measured to change Git's counts, so neither a repository's own `.git/config` nor yours can
+change them:
 `diff.algorithm` (another algorithm moved line counts), `diff.renames` (off, a renamed file counts
 as deleted and added), `core.bigFileThreshold` (a low value turns large files into binary, counted
 as no lines), `log.showRoot` (off, the first commit's lines vanish) and `trailer.separators`
@@ -283,12 +289,12 @@ as no lines), `log.showRoot` (off, the first commit's lines vanish) and `trailer
 program or wait for ever, such as `core.fsmonitor`, `log.showSignature` or `diff.orderFile`, are
 pinned off too. Other settings are not pinned.
 
-It pins `generated_at` to the latest commit date in the history read instead of the clock (the
-idea behind `SOURCE_DATE_EPOCH`), and closes the analysis window on the last commit instead of
-today. **The second part changes the numbers, not only the bytes**: the ranking's recency component
-is measured against the window, so pinning the window pins the scores. That is why the flag is
-opt-in, and why `provenance.deterministic` records its use. Use it when a report must be
-re-checkable: attached to an audit, committed beside a release, or compared with an earlier run.
+The flag pins `generated_at` to the latest commit date in the history read instead of the clock (the
+idea behind `SOURCE_DATE_EPOCH`), and closes the window on the last commit instead of today. **The
+second part changes the numbers, not only the bytes**: the ranking's recency component is measured
+against the window, so pinning the window pins the scores. That is why the flag is opt-in, and why
+`provenance.deterministic` records its use. Use it when a report must be re-checkable: attached to
+an audit, committed beside a release, or compared with an earlier run.
 
 ### `reveille summary`
 
@@ -303,9 +309,9 @@ reveille summary --format json
 ```
 
 It is the starting point for an assistant: under 1 KB as text, about 2 KB as JSON. It carries no
-contributor name or address, but it does carry the repository and branch names, which can name
-someone, and with one or two people its counts can identify someone. Check it before sending it to
-a hosted model.
+contributor name or address. It does carry the repository and branch names, which can name someone,
+and with one or two people its counts can identify someone. Check it before sending it to a hosted
+model.
 
 ### `reveille state`
 
@@ -324,13 +330,14 @@ the latest tag with the commits since, so the next call can be `reveille brief -
 Options: `--repo`, `--limit`, `--verbose`, `--format text|json|markdown|line`.
 
 It makes no outbound call. It runs Git with signature checking, fsmonitor and repository-defined
-content filters switched off: a plain `git status` rewrites `.git/index` when file stat data is
-stale, and runs the programs a repository's config names as `core.fsmonitor` or a content filter.
-Tests check each. A filter from your own global config runs as you set it; one the repository
-defines does not, so files it covers may show as modified, and the answer says so. It names no
-author. It lists local paths (changed files and worktree directories, which can contain your login
-name), the current branch, its upstream, the branches checked out in worktrees and the latest tag;
-no other branch is named. Names are printed as they are.
+content filters switched off, because a plain `git status` rewrites `.git/index` when file stat data
+is stale and runs the programs a repository's config names as `core.fsmonitor` or a content filter.
+Tests check each. A filter from your own global config runs as you set it. One the repository
+defines does not run, so files it covers may show as modified, and the answer says so.
+
+It names no author. It lists local paths (changed files and worktree directories, which can contain
+your login name), the current branch, its upstream, the branches checked out in worktrees and the
+latest tag, and names no other branch. Names are printed as they are.
 
 ### `reveille brief`
 
@@ -340,17 +347,16 @@ reveille brief --since 2026-10-01 --format json
 ```
 
 What changed since a point, in counts. Give `--from <revision>` (a tag, branch or commit, read by
-ancestry as `git log <revision>..<branch>` is) or `--since <date>`; with neither, it starts at the
+ancestry as `git log <revision>..<branch>` is) or `--since <date>`. With neither, it starts at the
 latest tag reachable on the branch and names it (with `--until`, the latest on or before that
-day, [ADR 0031](adr/0031-brief-until-starts-at-a-tag-before-it.md)), and with no such tag it stops
-with exit 2. Other options: `--repo`, `--branch`, `--until`, `--exclude-author`, `--exclude-path`,
+day, [ADR 0031](adr/0031-brief-until-starts-at-a-tag-before-it.md)). With no such tag it exits 2. Other options: `--repo`, `--branch`, `--until`, `--exclude-author`, `--exclude-path`,
 `--deterministic`, `--limit` (default 5), `--verbose` and `--format text|json|markdown|line`.
 
 It states commits (merges excluded), people and automated accounts as counts, commits crediting a
 co-author, the most changed areas (directories three deep) and file types, files added, areas
 changed after 90 or more days without a commit, and tags whose commit lies in the range. It names
-nobody, gives no line counts and no measure of a period (no Gini or quiet run), and ends with the
-commit it reached: `reveille brief --from <that commit>` next time gives what changed since. A
+nobody and gives no line counts and no measure over time (no Gini or quiet run). It ends with the
+commit it reached, and `reveille brief --from <that commit>` next time gives what changed since. A
 revision that is not an ancestor of the branch is allowed and stated. Between two commits the
 answer depends on nothing else, so it is reproducible without `--deterministic`.
 
@@ -392,7 +398,7 @@ date of the last non-merge commit and the days since, and the commits, people an
 accounts in the window (the last 90 days to today, UTC; `--days` and `--until` change it), with a
 status by fixed rules: **active** with a commit in the window, **quiet** with one in the last 365
 days, **dormant** beyond that, **empty** with no commit counted (none, or none left after
-`--exclude-author`). The rules are stated in every format
+`--exclude-author`). Every format states the rules
 ([ADR 0026](adr/0026-many-repositories-one-row-each.md)). An `empty` row whose repository has
 commits gives the reason: its HEAD names a branch with no commits while a branch or tag has some
 (a mirror whose default branch was renamed), or, in a window that ends today, every commit is dated
@@ -415,15 +421,15 @@ read, the row is `not_read`, as `summary` there exits 2.
   `--exclude-author` applied in every repository (a value that matched nothing in any is reported
   once on stderr).
 - **A repository that cannot be read** (a partial clone, a SHA-256 repository, a corrupt one) is a
-  row with status `not_read` and the reason; the others are still read, and the exit code is 0.
+  row with status `not_read` and the reason; the others are still read, and the command exits 0.
   Its counts are 0 in JSON and CSV, where the status says they were not made, blank in Markdown
   and absent from text. When none of the repositories found could be read, the rows are still
-  written and the exit code is 2
+  written and the command exits 2
   ([ADR 0028](adr/0028-repos-exits-2-when-nothing-was-read.md)). A repository with no commits was
   read. No repository found is a negative answer (exit 1), unless a directory in the search could
   not be listed: it may hold one, so the exit is 2 and the message says how many.
 - **It names nobody and counts nobody across repositories.** The people column describes one
-  repository each; adding it up does not give a number of people.
+  repository each, and adding it up does not give a number of people.
 - **Formats:** `text` (default), `json`, `markdown` and `csv`. CSV cells that a spreadsheet would
   read as a formula are prefixed with `'`. Paths are relative to the directory given; the JSON
   carries the directory's name, not its full path, but a path can still hold a login name.
@@ -451,8 +457,8 @@ only. Whoever wrote the commit wrote the trailer; it is not verified
 
 ## Exit Codes
 
-Every command returns one of three codes. A change to when a code is returned is stated in the
-CHANGELOG; before 1.0 a minor release may make one, as [Semantic Versioning](https://semver.org/)
+Every command exits with one of three codes. The CHANGELOG states a change to when a command exits
+with a code. Before 1.0 a minor release may make one, as [Semantic Versioning](https://semver.org/)
 allows for `0.y.z`. More detail goes to stderr, not into new codes, which would break scripts that
 branch on these.
 
@@ -463,10 +469,10 @@ branch on these.
 | `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, and a SHA-256 repository), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
 
 When the program reading standard output closes it early, as `| head` does, the command stops and
-exits `0`: the output is cut short, not wrong.
+exits `0`. The output is cut short, not wrong.
 
-Script against the difference between `1` and `2`: a negative answer may be an acceptable state (a
-new repository has nothing to report); an inability to run is a broken pipeline step.
+Script against the difference between `1` and `2`. A negative answer may be an acceptable state (a
+new repository has nothing to report), and an inability to run is a broken pipeline step.
 
 ```bash
 reveille validate --repo ./service
@@ -478,19 +484,19 @@ esac
 ```
 
 A command stopped by a signal exits 128 plus the signal's number, as a shell reports it: 130 for
-Ctrl-C (SIGINT), 143 for SIGTERM, 129 for SIGHUP (a closed terminal). None of these is an answer. A SIGTERM or SIGHUP handler installed by whatever runs Reveille is
-kept, and decides instead. A Git command running when the signal arrives is stopped too, also when
+Ctrl-C (SIGINT), 143 for SIGTERM, 129 for SIGHUP (a closed terminal). None of these is an answer. A SIGTERM or SIGHUP handler installed by whatever
+runs Reveille is kept, and decides instead. A Git command running when the signal arrives is stopped too, also when
 the signal was sent to Reveille alone and not to its process group (checked on Linux; not run on
 Windows). `repos` stops the Git of every read under way and exits without waiting for them.
 
 With `--format json`, `summary`, `brief`, `state`, `who-changed`, `repos` and `capabilities`
 write each stderr message as one JSON object per line, `{"level": "error", "message": "..."}`
 (levels `error`, `warning` and `note`, and `debug` with `--verbose`), so a program can read why there
-is no answer without parsing prose. A negative answer (exit 1) is written at level `error` too; the
+is no answer without reading prose. A negative answer (exit 1) is written at level `error` too; the
 exit code says which it is. An error in the command line itself (an unknown option, a
 missing argument, or a value out of range such as `who-changed --limit 0`) is a JSON line too,
-exit 2, when `--format json` is on that command line; it names the `capabilities` call that lists
-the command's options. `generate` keeps text on stderr, beside its progress lines.
+with exit 2, when `--format json` is on that command line. It names the `capabilities` call that
+lists the command's options. `generate` keeps text on stderr, beside its progress lines.
 
 ### Diagnostics
 
@@ -517,11 +523,11 @@ reveille capabilities --format json
 reveille capabilities --command brief --format json
 ```
 
-The JSON carries `capabilities_version`, the tool and output-schema versions, a `guarantees` list
+The JSON carries `capabilities_version`, the Reveille and output-schema versions, a `guarantees` list
 (properties designed and tested; not a warranty; `guarantees_are` says so), a `can` list, a `cannot`
 list where each entry says what to use instead, the caveats that change how a number should be
 read, every command with its options (each with its default and its numeric bounds, where the
-parser has them), and the exit-code contract. The command surface and exit codes are read from the
+parser has them), and the exit-code contract. It reads the command surface and exit codes from the
 running program's parser.
 
 Each command that writes JSON also lists `repository_text`: the fields whose strings come from the
@@ -561,8 +567,8 @@ For an agent, or a person, starting work, the commands go in this order:
 
 `reveille skill` prints this as a section to paste into `AGENTS.md`, `CLAUDE.md` or another
 instructions file. `--format skill` prints it as a `SKILL.md`, with the `name` and `description`
-frontmatter an agent loads it by. It reads no repository, is about 2 KB (2.5 KB as a `SKILL.md`), and a test runs every
-command it names against a repository.
+frontmatter an agent loads it by. It reads no repository and is about 2 KB (2.5 KB as a `SKILL.md`).
+A test runs every command it names against a repository.
 
 ```bash
 reveille skill >> AGENTS.md
@@ -609,15 +615,16 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
 }
 ```
 
-- **`schema_version`** changes when the shape changes, not when the tool does. A major bump means
-  a removal or a rename; a minor bump means an additive field.
+- **`schema_version`** changes when the shape changes, not when Reveille does. A major bump means
+  a removal or a rename, and a minor bump means an additive field. The shape is the set of key
+  paths; a changed value type is not part of it.
 - **`provenance`** records what produced the numbers, so two reports that disagree can be
   reconciled. `metadata.analysis_since` is the date of the earliest commit read, which can be later
   than the day asked for; `provenance.filters.requested_since` is the day asked for, or null (the
   full history). `exclude_authors_count` is a count, not the values: recording an excluded address
   would put it back in the report.
 - **The same fact has different keys in different documents** (renaming one would be a schema 2.0
-  change). Read it by this table (— where a document does not carry it):
+  change). Read it by this table (a dash means the document does not carry it):
 
   | Fact | `generate` | `summary` | `state` | `brief` | `who-changed` | `repos` |
   |---|---|---|---|---|---|---|
@@ -629,7 +636,7 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
   | Shallow clone | `provenance.shallow_clone` | `repository.shallow_clone` | `repository.shallow` | — | — | `repositories[].shallow_clone` |
 
 - **`notice`** is the sentence printed under the HTML header and with every `summary`.
-- The scoring fields are present only with `--ranking`; `rank` (table order: by commits, or by
+- The scoring fields are present only with `--ranking`. `rank` (table order: by commits, or by
   score with `--ranking`) is always present. The raw commit list is not included.
 
 **CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly.
@@ -642,7 +649,7 @@ spreadsheet would read as a formula are prefixed with `'`.
 
 **HTML** is one self-contained file of about 1.7 MB, most of it the embedded chart library (the
 plotly.js cartesian bundle, pinned) and its third-party licences, in a collapsed section after the
-footer. The header names the branch, the commit and the period; the footer the Reveille version and
+footer. The header names the branch, the commit and the window. The footer gives the Reveille version and
 when it ran. Printed from a Chromium-based browser, each sheet is numbered, on the paper size the
 print dialog is set to.
 
@@ -651,8 +658,8 @@ print dialog is set to.
 ## The `reveille init` Command
 
 `reveille init` writes an annotated `reveille.toml` with every key present, commented out and
-described. The current directory must be a repository root; anywhere else it exits 2, even with
-`--output`, unless it is `-o -`.
+described. The current directory must be a repository root. Anywhere else it exits 2, even with
+`--output`, unless you give `-o -`.
 
 ```bash
 reveille init
@@ -676,24 +683,25 @@ reveille init --mailmap --force
 On POSIX systems a new `reveille.toml` or `.mailmap` is mode 600, as a report is, because a
 filled-in `.mailmap` names people. Git records no read permissions, so committing, cloning and CI
 are unaffected. For other accounts on the machine to read a shared checkout, run
-`chmod 644 reveille.toml .mailmap`; `--force` keeps a mode you set. A `.mailmap` Reveille cannot read is reported on stderr and not applied. `init` does not
-write through a symbolic link, with or without `--force` (exit 2).
+`chmod 644 reveille.toml .mailmap`. `--force` keeps a mode you set. Reveille reports a `.mailmap` it
+cannot read on stderr and does not apply it. `init` does not write through a symbolic link, with or
+without `--force` (exit 2).
 
 ---
 
 ## TOML Configuration Reference
 
-For regular runs with the same parameters. Pass the path with `--config`, or name the file
-`reveille.toml` in the directory you run from, where it is loaded unasked and announced on stderr
-with every setting applied, because the directory may belong to someone else. A discovered file's
+A configuration file holds the parameters of a regular run. Pass its path with `--config`, or name
+it `reveille.toml` in the directory you run from. Reveille loads that file unasked and announces it
+on stderr with every setting applied, because the directory may belong to someone else. A discovered file's
 `output` must stay inside the repository, end in `.html` (the JSON and CSV names follow from it),
 and replace nothing but a Reveille report; otherwise the run exits 2, and `--output` writes there
 instead. An output path inside a Git directory is refused (exit 2) from the file or a flag. A
 discovered `reveille.toml` that is a symbolic link is not read (exit 2); give it with `--config` to
 use it. Only `generate` reads a `reveille.toml`. All sections and keys are optional; an absent key
 takes the default, and a flag beats the file. A table or key Reveille does not read, such as a
-misspelling, has no effect and is named in one stderr note (the first ten, then a count); the exit
-code is unchanged, so a file written for another version still works.
+misspelling, has no effect and is named in one stderr note (the first ten, then a count). The exit
+is unchanged, so a file written for another version still works.
 
 ```toml
 [report]
@@ -735,7 +743,7 @@ when asked for. For the order to read them in and what each supports, see
 
 ### Header and notice
 
-The repository's name, its remote URL with any credential removed, the analysed branch, the period
+The repository's name, its remote URL with any credential removed, the analysed branch, the window
 and when the report was generated. When they apply, lines state how many contributors are listed,
 how many commits are dated after the window, how many could not be read, and that the repository
 is a shallow clone. One sentence states the limits: the figures are computed from Git history by
@@ -862,7 +870,7 @@ area, not who knows or owns it.
 One row per listed contributor: name and email address, commits, lines added, lines deleted, net
 lines (added minus deleted; a large negative value is usually someone removing code), active days
 (distinct dates with at least one commit) and the date of the last commit. Lines count every file in
-each commit, generated files included, so they are a volume signal, not a quality signal. A long
+each commit, generated files included, so they signal volume, not quality. A long
 table scrolls inside its panel and prints in full. Identities credited only by a `Co-authored-by`
 trailer are named beneath it; a trailer is not verified.
 
@@ -903,7 +911,7 @@ directories, and the JSON lists those directories with their authors' names and 
 date each was last changed.
 
 The HTML and JSON carry the repository's name, the analysed branch and its remote URL, and name the
-identities credited only by a `Co-authored-by` trailer; the JSON gives their addresses and the
+identities credited only by a `Co-authored-by` trailer. The JSON gives their addresses and the
 hash of the analysed commit. The CSV is the contributor table alone, with no file paths. The JSON
 carries directory paths only with `--area-authors`.
 
@@ -913,25 +921,25 @@ unless you pass `--hide-emails`, and a token written into the path is not recogn
 `--exclude-author` values are recorded only as a count. `--exclude-path` values are recorded as
 written, in the report header and in `provenance.filters.exclude_paths`, so a path that names a
 client or a person names them in the report, with or without `--hide-emails`. `reveille summary`
-names nobody (with one or two people, its counts can identify someone). `reveille who-changed`
-names the authors of one path; its JSON adds their addresses.
+names nobody (with one or two people, its counts can identify someone). `reveille who-changed` names the authors of one path, and its JSON adds their
+addresses.
 
 Every HTML report also ends with the chart library's licence notices, the same in every report.
-They name its authors, some with an email address; `--hide-emails` leaves them as they are.
+They name its authors, some with an address, and `--hide-emails` leaves them as they are.
 
-Reveille sends none of this anywhere. Anyone who receives the file receives all of the above. Given
-to a hosted AI assistant, the JSON goes to that assistant's provider.
+Reveille sends none of this anywhere. Anyone who receives the file receives all of the above, and a
+JSON file given to a hosted AI assistant goes to that assistant's provider.
 
 ## Before You Share a Report
 
 1. **Decide who needs it**, and send it only to them. The HTML is self-contained; the recipient
-   needs only a browser. Whether a mail system accepts a 1.7 MB attachment has not been measured.
+   needs only a browser. Whether an email system accepts a 1.7 MB attachment has not been measured.
 2. **Remove anyone who should not appear** with `--exclude-author`. `--min-commits` is **not** a
    privacy control: it hides rows, while their commits stay in every figure and can be worked out
    from them.
 3. **Leave the addresses out** with `--hide-emails` when the recipient does not need them. Names
-   stay, so it reduces what the report gives away; it does not make anyone anonymous. With or
-   without it, the report is personal data about the people it names.
+   stay, so it reduces what the report gives away without hiding who is in it. With or without
+   it, the report is personal data about the people it names.
 4. **Leave `--ranking` and `--area-authors` off** unless the question needs them.
 5. **For an assistant or a script, prefer `reveille summary`**, which names no contributor, or
    bound the JSON with `--limit`.
@@ -970,8 +978,8 @@ signals in this proportion measure anything in particular. Commit volume is high
 the least distorted by file type, generated code, or how a change is split. Lines are lower because
 a vendored dependency, a lockfile or a reformatting pass can dwarf months of considered work.
 Recency is lowest because it is a property of the window rather than the person: weight it higher
-and a contributor's tier swings on the choice of end date. The weights are configurable, must sum
-to 1.0, and Reveille exits with an error at startup if they do not.
+and a contributor's tier swings on the choice of end date. The weights are configurable and must sum
+to 1.0. Reveille exits 2 at startup if they do not.
 
 The composite is converted to a percentile within the listed contributors, and the percentile
 sets the tier:
@@ -993,8 +1001,8 @@ band). A single contributor is Commander by definition, at percentile 100.0.
 ### What the ranking does not measure
 
 The ranking measures the volume and regularity of commits, because that is what Git records. It
-does not measure contribution, productivity, or value, and it should not be used to assess an
-individual.
+does not measure contribution, productivity, or value, and it should not be used to assess a
+person.
 
 The SPACE framework (Forsgren et al., 2021) holds that "developer productivity is about more than
 an individual's activity levels". DORA's metrics are defined for applications and services, not
@@ -1043,15 +1051,15 @@ reveille generate --format csv --output /tmp/reports/q4.html    # writes /tmp/re
 
 ## Troubleshooting and Questions
 
-**Why fewer commits than `git log`?** Merge commits are excluded; without `--until` or
+**Why fewer commits than `git log`?** Merge commits are excluded. Without `--until` or
 `--deterministic`, commits dated after today (UTC) are not counted (the header and stderr say how
-many); `--exclude-author` removes an author's commits from every figure.
+many). `--exclude-author` removes an author's commits from every figure.
 
 **"No commits found", exit 1.** No non-merge commit falls in the window on the analysed branch.
 Check `--since`, `--until` and `--branch`; the branch defaults to the one checked out.
 
 **"No commit was counted, and N commits in the window could not be read", exit 2.** None that
-was read is in the window, and some in it could not be parsed (stderr says why), so the window may
+was read is in the window, and some in it could not be read (stderr says why), so the window may
 not be empty. `git log --format='%an <%ae> %ct'` shows the author fields Git holds.
 
 **"Git could not be started", exit 2.** No `git` is on `PATH`, it cannot run, or Git's own
@@ -1086,7 +1094,7 @@ and stderr say when any are present
 
 **One person appears twice.** Their commits carry two addresses. A `.mailmap` at the repository
 root joins them (see [How Reveille Works](#how-reveille-works)). `reveille init --mailmap` writes a
-template beside a new `reveille.toml`; it exits 2 if `reveille.toml` exists, and `--force` replaces
+template beside a new `reveille.toml`. It exits 2 if `reveille.toml` exists, and `--force` replaces
 both files.
 
 **Can I run it on a repository someone sent me?** Git obeys a repository's own `.git/config`, which

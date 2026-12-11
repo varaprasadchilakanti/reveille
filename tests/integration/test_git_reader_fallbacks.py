@@ -345,3 +345,37 @@ def test_a_failed_read_of_the_authors_exits_2(
 
     assert result.exit_code == ExitCode.CANNOT_RUN, result.stderr
     assert said in " ".join(result.stderr.split())
+
+
+def test_a_failed_re_read_of_a_rename_exits_2(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A commit whose file list holds `=>` is read again with `-z`; if that fails, so does the read."""
+    subprocess.run(["git", "mv", "a.txt", "b.txt"], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=A", "-c", "user.email=a@e.test", "commit", "-qm", "b"],
+        cwd=repo,
+        check=True,
+    )
+    real_git = GitReader._git
+
+    def failing_git(self: GitReader, extra: Any = ()) -> Any:
+        return _Runner(
+            real_git(self, extra),
+            {"log": 128},
+            when=lambda args, _: "--numstat" in args and "-z" in args,
+        )
+
+    monkeypatch.setattr(GitReader, "_git", failing_git)
+
+    result = CliRunner().invoke(
+        app, ["generate", "--repo", str(repo), "--format", "json", "-o", "-"]
+    )
+
+    assert result.exit_code == ExitCode.CANNOT_RUN, result.stderr
+    assert "could not read the files of 1 commit(s)" in " ".join(result.stderr.split())
+
+
+def test_only_a_well_formed_record_s_hash_is_read_again(repo: Path) -> None:
+    """A record the hash check did not trust is never handed to Git."""
+    forged = b"not-a-hash\x1fA\x1fa@e.test\x1f0\x1fnot-a-hash\n1\t0\tx => y"
+
+    assert GitReader(repo)._files_read_whole([forged], {}, ["--numstat", "--"]) == {}

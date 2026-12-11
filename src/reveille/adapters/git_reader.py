@@ -306,6 +306,68 @@ def _iter_numstat(block: str) -> Iterator[tuple[str, int, int]]:
         yield _numstat_path(path), added, deleted
 
 
+def _names_an_arrow(record: bytes) -> bool:
+    """Return whether a record's file block holds `=>`, as a rename and some paths both print."""
+    return b"=>" in record.partition(b"\n")[2]
+
+
+def _record_sha(record: bytes) -> str:
+    """Return the object name a record's header opens with."""
+    return safe_decode(record.partition(b"\n")[0].split(_FIELD_SEP.encode(), 1)[0])
+
+
+def _numstat_by_commit(
+    tokens: Sequence[bytes], shas: Sequence[str]
+) -> dict[str, list[tuple[str, int, int]]]:
+    """Read `git log -z --numstat --format=%H` output for `shas`, in that order.
+
+    Each commit is its hash, then one `added<TAB>deleted<TAB>path` field per
+    file; a rename has an empty path and two more fields, source then
+    destination. A field that is not a file where a hash is due must be the
+    next hash asked for, so a path cannot pose as a commit. Paths are decoded
+    as `_unquote_path` decodes the main read's, so one file has one name.
+
+    Args:
+        tokens: The output split at each NUL.
+        shas: The commits asked for, in the order asked.
+
+    Returns:
+        Each commit's `(path, added, deleted)` triples, the destination for a rename.
+
+    Raises:
+        RepositoryError: If the output names a commit out of the order asked,
+            leaves one out, or ends inside a rename.
+    """
+    found: dict[str, list[tuple[str, int, int]]] = {}
+    expected = iter(shas)
+    files: list[tuple[str, int, int]] | None = None
+    index = 0
+    while index < len(tokens):
+        token = tokens[index].lstrip(b"\n")
+        index += 1
+        fields = token.split(b"\t", 2)
+        if files is not None and len(fields) == 3:
+            added = int(fields[0]) if fields[0].isdigit() else 0
+            deleted = int(fields[1]) if fields[1].isdigit() else 0
+            path = fields[2]
+            if not path:  # a rename: source, then destination
+                if index + 1 >= len(tokens):
+                    raise RepositoryError("Git's list of files ended inside a rename.")
+                path = tokens[index + 1]
+                index += 2
+            files.append((path.decode("utf-8", errors="replace"), added, deleted))
+            continue
+        if not token:
+            continue
+        sha = token.decode("ascii", errors="replace")
+        if sha != next(expected, None):
+            raise RepositoryError(f"Git listed {sha!r} where another commit was due.")
+        files = found.setdefault(sha, [])
+    if next(expected, None) is not None:
+        raise RepositoryError("Git left out a commit whose files were asked for.")
+    return found
+
+
 def _directory_prefixes(path: str) -> set[str]:
     """Return `path` and each prefix of it that ends before a `/`.
 
@@ -559,8 +621,9 @@ def _numstat_path(field: str) -> str:
     Returns:
         The file's path as it is now.
     """
-    # TODO(git-read): a path that holds " => " is read as a rename; Git prints both
-    # alike without -z, and -z prints path bytes the record separator may be among.
+    # TODO(git-read): without -z Git prints a path holding "=>" as it prints a rename, so
+    # `_files_read_whole` reads such commits again with -z. One -z parser for the main read
+    # would remove this guess and the second read.
     if " => " in field and "{" not in field:
         return _unquote_path(field.rsplit(" => ", 1)[1].strip())
     return _rename_destination(_unquote_path(field))
@@ -1099,6 +1162,7 @@ class GitReader:
         area_totals: dict[str, _AreaTotal] = {}
         added_paths: set[str] = set()
         dated_after = 0
+        whole = self._files_read_whole(records, trusted, listed_args) if counts_lines else {}
         # Not freed one by one: at 100,000 commits that lowers the JSON peak but
         # raises the heap left after the HTML render.
         for raw in records:
@@ -1120,6 +1184,7 @@ class GitReader:
             commits.append(commit)
             # Only surviving commits: an excluded author's churn must not reappear.
             files, added = _record_files(record, name_status)
+            files = whole.get(commit.sha, files)
             _accumulate_file_totals(files, file_totals)
             _accumulate_area_totals(files, commit, area_depth, area_totals)
             added_paths.update(added)
@@ -1825,6 +1890,51 @@ class GitReader:
             self._git().log("-z", _TRAILER_FORMAT, *_selection(log_args), as_process=True),
             separator=b"\0",
         )
+
+    def _files_read_whole(
+        self, records: Sequence[bytes], trusted: Mapping[str, str], listed_args: Sequence[str]
+    ) -> dict[str, list[tuple[str, int, int]]]:
+        """Read again, with `-z`, the files of each commit whose numstat holds `=>`.
+
+        Without `-z` Git prints a rename as `old => new`, and a path that holds
+        `=>` exactly alike. With `-z` a rename is an empty path and two more
+        fields, so the two cannot be confused. Only these commits are read again,
+        with the main read's own arguments, so paths and history are the same.
+
+        Args:
+            records: The main read's `--numstat` records, as Git wrote them.
+            trusted: Commits whose record is well formed (`_well_formed_shas`);
+                no other hash is passed to Git.
+            listed_args: The main read's arguments, which take hashes on stdin.
+
+        Returns:
+            Each such commit's `(path, added, deleted)` triples; empty when none.
+
+        Raises:
+            RepositoryError: If Git cannot read them, or writes what was not asked.
+        """
+        shas = [
+            sha
+            for sha in (_record_sha(record) for record in records if _names_an_arrow(record))
+            if sha in trusted
+        ]
+        if not shas:
+            return {}
+        args = ["-z", *("--format=%H" if arg == _LOG_FORMAT else arg for arg in listed_args)]
+        try:
+            read = _LogStream(
+                self._git().log(*args, as_process=True, istream=_PIPE), separator=b"\0"
+            )
+            try:
+                read.feed("".join(f"{sha}\n" for sha in shas).encode("ascii"))
+                tokens = read.raw_records()
+            finally:
+                read.close()
+        except GitCommandError as exc:
+            raise RepositoryError(
+                f"Git could not read the files of {len(shas)} commit(s): {_git_error(exc)}"
+            ) from exc
+        return _numstat_by_commit(tokens, shas)
 
     def _with_trailers_of(
         self, records: list[str] | GitCommandError | None, shas: list[str]

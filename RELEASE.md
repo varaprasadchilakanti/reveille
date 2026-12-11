@@ -38,7 +38,7 @@ make ci
 
 This runs `check-lock`, `check-lock-sync`, `check-version`, `check-licence`, `check-packaging`,
 `lint`, `format-check`, `typecheck` and `test`. All must pass before the tag exists, because the tag
-triggers publication. Also exercise what a user gets:
+triggers publication. Then exercise what a user gets:
 
 ```bash
 poetry build
@@ -73,20 +73,20 @@ git config --global tag.gpgsign true
 ```
 
 Then add the same public key a second time on GitHub (Settings, SSH and GPG keys) with Key type:
-Signing Key; GitHub keeps authentication and signing keys in separate registers. Two failures to
-know before they cost a version number:
+Signing Key; GitHub keeps authentication and signing keys in separate registers. Two failures can
+cost a version number:
 
 - `gpg: skipped ... No secret key` means `gpg.format` is still `openpgp` and no GPG key exists. Set
   the format, or use `-a` for an annotated unsigned tag.
-- A signature verifies only when the tagger email is a verified email on the account. A global
-  fallback address produces an Unverified tag that cannot be fixed afterwards.
+- A signature verifies only when the tagger address is a verified email address on the account. A
+  global fallback address produces an Unverified tag that cannot be fixed afterwards.
 
 With release immutability enabled (Settings, General), a published tag is final: an unsigned
 tag stays unsigned and a tag on the wrong commit stays there. Check both before pushing.
 
 The tag push triggers `.github/workflows/publish.yml`, which:
 
-1. scans `poetry.lock` for known vulnerabilities and stops the release if any are found, the
+1. reads `poetry.lock` for known vulnerabilities and stops the release if any are found, the
    last gate before PyPI;
 2. builds the packages in a job that cannot obtain the PyPI token, and stops if the tagged commit
    is not on `main` or the tag does not name the version in `pyproject.toml`;
@@ -149,7 +149,7 @@ Metadata cannot be edited after upload, and a filename can never be reused.
 
 ## Environment notes
 
-Keyring on a fresh Linux machine: Poetry may hang reaching a system keyring that is not running:
+On a fresh Linux machine Poetry may hang reaching a system keyring that is not running. Run
 `poetry config keyring.enabled false`.
 
 Publishing is by CI only. There is no publish target: the PyPI Trusted Publisher trusts only the

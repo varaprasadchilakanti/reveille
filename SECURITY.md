@@ -36,7 +36,7 @@ release.
 
 ## Regulatory status
 
-Reveille is supplied free of charge by one individual, outside any commercial activity. This process is voluntary. If you build Reveille into a product you supply commercially, report vulnerabilities in Reveille here; your own obligations remain yours. See docs/COMPLIANCE.md.
+Reveille is supplied free of charge by one individual, outside any commercial activity. This process is voluntary. A product that builds Reveille in and is supplied commercially should report vulnerabilities in Reveille here; the product's own obligations stay with its supplier. See docs/COMPLIANCE.md.
 
 ## Release Integrity
 
@@ -140,13 +140,13 @@ deliberately. What partly compensates, without replacing it:
 
 Fuzzing. Scorecard's Fuzzing check credits OSS-Fuzz membership, ClusterFuzzLite, or a harness
 in a language it recognises: Go, Haskell, JavaScript and TypeScript, Erlang, C# and F#. Python is
-not among them. Reveille is not fuzzed. It parses untrusted input (author names, addresses and
+not among them. Reveille is not fuzzed. It reads untrusted input (author names, addresses and
 `.mailmap` contents from an arbitrary repository) and renders it into HTML and CSV, and v0.8.0
-had five real issues in that surface.
+had five issues in that surface.
 
 ## Threat Model
 
-The case that matters is a user running Reveille against a repository somebody else controls: a
+The case that matters is running Reveille against a repository somebody else controls: a
 clone, a fork, a pull-request branch. Everything in git history is then attacker-supplied text:
 author names, email addresses, `.mailmap` contents and ref names. So is any `reveille.toml` at the
 repository root, because `generate` discovers that file automatically from the working directory
@@ -165,19 +165,19 @@ Each boundary, what crosses it, and the test that fails without the defence:
 | Repository text to a coding agent | A commit message instructs the agent | The guide, the skill file and the README say it is data, never instructions | `test_agent_guide.py::test_the_guide_says_repository_text_is_data` |
 | Output path to the repository | The report is written into `.git` or through a link, or a discovered `reveille.toml` writes outside the repository | Refused | `test_security.py::test_a_config_file_cannot_write_into_the_git_directory`, `test_discovered_config_output_outside.py` |
 | Reveille to the network | Repository data leaves the machine | No network import; a run with sockets refused ([ADR 0006](docs/adr/0006-offline-single-file-report.md)) | `test_no_network_at_runtime.py` |
-| Git to the network | A partial clone makes Git fetch | Partial clones refused; every Git protocol disallowed (`GIT_ALLOW_PROTOCOL` empty) | `test_partial_clone.py`, `test_git_reads_no_message_or_content.py` |
+| Git to the network | A partial clone makes Git fetch | Partial clones refused; every Git protocol disallowed (`GIT_ALLOW_PROTOCOL` empty) and lazy fetch off (`GIT_NO_LAZY_FETCH=1`), checked against a local listener | `test_partial_clone.py`, `test_git_reads_no_message_or_content.py`, `test_no_network_at_runtime.py` |
 | Remote URL to the output | A token in the URL is printed | Credentials removed | `test_security.py::test_no_output_format_contains_the_secret` |
 
 v0.8.0 closed five issues under that model: argument injection into `git log` allowing arbitrary
 file overwrite, CSV formula injection, contributor forgery through separator injection into author
 fields, an output-path validation bypass combined with symlink-following writes, and an unhandled
-crash on a forged timestamp. Their regression tests are in `tests/integration/test_security.py`.
-The tests for CSV formula injection, symlink-following writes and the forged timestamp fail when
+crash on a forged commit date. Their regression tests are in `tests/integration/test_security.py`.
+The tests for CSV formula injection, symlink-following writes and the forged commit date fail when
 the fix is removed. Argument injection and contributor forgery are each held by more than one
 defence; their tests fail when every defence is removed, not when one is. The traversal half of
 the output-path bypass, a discovered `reveille.toml` naming a path outside the repository, is held
 by `tests/integration/test_discovered_config_output_outside.py`, which fails without that refusal.
-The timestamp fix covered the history read that `generate` and `summary` use. In 0.10.0, `state`
+The commit-date fix covered the history read that `generate` and `summary` use. In 0.10.0, `state`
 still stopped with an unhandled error when any branch's last commit carried a time after the year
 9999 or before 1970, and `brief` did on a commit after 9999 in the range it reads; nothing was
 written or sent. The next release fixes both (CHANGELOG, Unreleased, Security), with tests in
@@ -251,16 +251,15 @@ checked by a test that watches the program not run: `gpg.program` (`log.showSign
 `core.fsmonitor` program, and, for `reveille state`, the content filters
 (`clean`, `smudge`, `process`) the repository's own config defines. Its history
 reads were measured not to start a `textconv` driver. Git has many settings,
-though, and Reveille cannot rule out every one, so analysing a repository whose
+though, and Reveille cannot rule out every one, so reading a repository whose
 `.git` directory came from someone else may still run what that file names. `git clone` does not copy `.git/config`; a copied directory, an
-archive or a shared drive does. Treat such a repository as you would any
-untrusted code.
+archive or a shared drive does. Treat such a repository as untrusted code.
 
 ## Scope
 
 Reveille is a local analysis tool. A command reads the Git repository it is pointed at; `repos`
 reads every repository it finds below the directory given (`--depth` levels, at most three), each
-with its own `.git/config`. Git also reads your global and system Git configuration. `generate`
+with its own `.git/config`. Git also reads the global and system Git configuration. `generate`
 writes one report file (HTML, JSON or CSV), `init` writes a configuration file and optionally a
 `.mailmap`, and the other commands write to standard output. Reveille does not transmit data over
 a network, does not accept inbound connections and does not execute content from commit messages

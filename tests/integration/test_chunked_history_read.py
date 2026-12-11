@@ -102,7 +102,8 @@ def one_commit_chunks(monkeypatch: pytest.MonkeyPatch) -> list[_LogStream]:
 
     def counting(process: Any, **kwargs: Any) -> _LogStream:
         stream = real(process, **kwargs)
-        if "--stdin" in process.args:
+        # `-z` is the re-read of commits whose paths hold "=>", not a chunk of history.
+        if "--stdin" in process.args and "-z" not in process.args:
             started.append(stream)
         return stream
 

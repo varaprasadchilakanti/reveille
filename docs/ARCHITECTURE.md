@@ -3,19 +3,19 @@
 How Reveille is built and why, for someone about to change the code. A statement that no longer
 holds is a bug: fix it in the same pull request as the code that outdated it.
 
-To use Reveille, see [USER_GUIDE.md](USER_GUIDE.md). For individual decisions, see [adr/](adr/).
+Use is covered in [USER_GUIDE.md](USER_GUIDE.md), individual decisions in [adr/](adr/).
 
 ---
 
 ## What Reveille is
 
-A command-line tool that reads a local Git repository and writes one self-contained HTML file
+A command-line program that reads a local Git repository and writes one self-contained HTML file
 describing its commit history, or answers one question about it (`summary`, `brief`, `state`,
 `who-changed`, `repos`) as text or JSON. Three properties constrain nearly every decision; breaking
 one changes what the product is.
 
 - **It does not change Git data** (history, refs, index, objects or configuration). It reads
-  history and writes one output file (`init` writes a `reveille.toml` and, with `--mailmap`, a
+  history and writes one report (`init` writes a `reveille.toml` and, with `--mailmap`, a
   `.mailmap`). It refuses any output path inside `.git` and never runs a mutating Git command. The
   report goes where you point it, by default `reveille-report.html` in the repository root, which
   for a working tree is inside the working tree.
@@ -117,16 +117,15 @@ src/reveille/
 ## Domain model
 
 Frozen dataclasses in `domain/models.py` carry data and derived properties, never I/O. Fields are
-listed there; this section keeps only what the code does not say. `ReportData` is the sole input to
-`Renderer`.
+listed there; this section keeps only what the code does not say. `ReportData` is the only input to `Renderer`.
 
 `analysed_branch` is the ref the analysis walked. Through v0.7.0 it was called `default_branch` and
 held neither the default branch nor the analysed one
 ([ADR 0008](adr/0008-output-provenance-and-schema-version.md)).
 
 **`CoAuthor`** and `Commit.co_authors` are identities a `Co-authored-by` trailer credits, read in a
-separate NUL-separated pass that lines up with `rev-list` one for one, resolved like authors (ADR 0014). `domain/coauthors.py` lists those credited only as co-authors; authorship
-figures never use them.
+separate NUL-separated pass that lines up with `rev-list` one for one, resolved like authors (ADR 0014). `domain/coauthors.py` lists those credited only as co-authors;
+authorship figures never use them.
 
 **`AreaActivity`** is collected only under `--area-authors`; `domain/areas.py` turns it into
 statements that name authors alphabetically and never print a per-person count or date.
@@ -193,7 +192,7 @@ does branch, on `provenance.ranking_enabled` rather than on the list being non-e
 placeholders never reach a reader: HTML drops the rank, designation and score columns and retitles
 the section; CSV omits the designation and score columns, as JSON omits those keys. The `rank`
 field itself, the position in table order by commits, is still written to JSON and CSV. Gating on
-`ranked_contributors` instead shipped a "Contributor Rankings" table full of zeroes into the
+`ranked_contributors` instead once put a "Contributor Rankings" table full of zeroes into the
 default report.
 
 ### Reading history
@@ -202,6 +201,8 @@ default report.
 because `Commit.stats` shells out to `git diff` once per commit. A `git rev-list --no-merges`
 runs first and authenticates each record; the log reads the commits it listed, in chunks across
 up to eight processes when line counts are read ([ADR-0033](adr/0033-line-counts-are-read-in-chunks.md)).
+Without `-z` Git prints a rename and a path holding `=>` alike, so a commit whose file list holds
+`=>` is read once more with `-z`, in one further `git log` per read.
 Beside it runs a second `git log` that reads only `Co-authored-by` trailers
 ([ADR-0019](adr/0019-how-history-is-read.md), which supersedes
 [ADR-0004](adr/0004-single-pass-numstat-read.md)). Merge commits are always excluded
@@ -210,7 +211,7 @@ which the CLI maps to `NEGATIVE`.
 
 ### Identity resolution
 
-Contributors are keyed on lowercased email ([ADR-0002](adr/0002-email-as-identity-key.md)), after two
+Contributors are keyed on the lowercased email address ([ADR-0002](adr/0002-email-as-identity-key.md)), after two
 normalisations. **`.mailmap`**: all four `gitmailmap(5)` forms, matched
 most-specific-first (name and email, then email, then name), case-insensitively, with malformed
 lines skipped silently as Git does. **GitHub noreply addresses** fold on the account number; a legacy
@@ -274,14 +275,14 @@ anchor week 1.0, and decays each earlier week by `_RECENCY_DECAY = 0.85`. Percen
 | −1.0 | 1 | Private |
 
 The `-1.0` entry is an exhaustive fallback. `assign_tier` raises `AssertionError` if nothing
-matches: unreachable in production, and a loud signal that `_TIER_BOUNDARIES` was misconfigured. It
-replaced a silent default that would have hidden exactly that.
+matches: unreachable in production, and a loud signal that `_TIER_BOUNDARIES` is misconfigured. A silent
+default would hide that.
 
-> On interpreting these numbers: the ranking measures commit and line volume. It does not measure
-> contribution, and the tier names are labels on that score, not an evaluation of anyone. The SPACE
-> framework holds that "developer productivity is about more than an individual's activity levels";
-> DORA's metrics describe applications and services, not people. The ranking shows the shape of
-> participation, not a grade. The caveat that ships to users is in the User Guide.
+> The ranking scores commits: how many, how many lines they change, how regularly and how recently.
+> It does not measure contribution, and the tier names are labels on that score, not an evaluation
+> of anyone. The SPACE framework holds that "developer productivity is about more than an
+> individual's activity levels"; DORA's metrics describe applications and services, not people. The
+> caveat that ships to users is in the User Guide.
 
 ---
 
@@ -322,8 +323,8 @@ Tests that protect properties which could erode unnoticed:
 | PyPI OIDC trusted publisher | No stored credentials; PEP 740 attestations |
 
 `make ci` runs the checks that need no network or GitHub; CI adds the Python matrix, actionlint, the
-vulnerability scan, the reproducible-build check, CodeQL and the CLA gate. Run `make ci` before
-opening a pull request.
+vulnerability scan, the reproducible-build check, CodeQL and the CLA gate. `make ci` should pass before a
+pull request is opened.
 
 ---
 
@@ -348,7 +349,7 @@ Almost nothing here is novel. Each choice names the established technique behind
 | `CHANGELOG.md`, version numbers | **Keep a Changelog**, **Semantic Versioning**. Under `0.y.z` a minor bump may break. |
 | Trusted Publishing, PEP 740, a CycloneDX SBOM, SHA-pinned actions | **Software supply chain integrity** (SLSA-adjacent; OpenSSF Scorecard): did this artefact come from this repository's release workflow? |
 
-Two things are local judgements, not techniques. First, scores, tiers and designations are off by
-default ([ADR 0010](adr/0010-ranking-is-opt-in.md)), stated in machine-readable form so a program
-reading `reveille capabilities` is told what the tool is not for. Second, a guard counts only once
-it has been seen to fail: each check was tried by reintroducing the defect it covers.
+Two things are local judgements, not techniques. Scores, tiers and designations are off by default
+([ADR 0010](adr/0010-ranking-is-opt-in.md)), and `reveille capabilities` states in machine-readable
+form what the program is not for. A guard counts only once it has been seen to fail: each check was
+tried by reintroducing the defect it covers.
