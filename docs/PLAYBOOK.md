@@ -35,7 +35,7 @@ answers your question. Contents: [USER_GUIDE.md](USER_GUIDE.md#understanding-the
 | Commit concentration (the "Hold Half the Commits" card) | How few people hold most commits | A bus factor; it says nothing about who *knows* the code |
 | Active days | Regularity of committing | Hours worked |
 | Lines added/deleted | Size of recorded change | Quality, difficulty, or value |
-| Weekend finding (stated when 15% or more of commits fall on a weekend) | When commits were timestamped | Overwork — time zones and rebases move commits across the boundary |
+| Weekend finding (stated when 15% or more of commits fall on a weekend) | When commits were dated | Overwork: time zones and rebases move commits across the boundary |
 | Ranking (`--ranking`) | Volume and regularity, nothing else | Any assessment of a person |
 
 The ranking is off by default and should usually stay off. JSON and CSV still carry a `rank` column,
@@ -54,7 +54,7 @@ Read the distribution finding and the Lorenz curve. A high Gini with a short con
 describes commits. It is not a bus factor: someone may know the code without having committed
 recently.
 
-**"What changed between two periods?"**
+**"What changed between two windows?"**
 Run twice with different `--since`/`--until` and compare. Use `--deterministic` so only the history
 differs, and `--format json` so a diff is readable.
 
@@ -62,7 +62,7 @@ differs, and `--format json` so a diff is readable.
 
 - **Comparing two repositories.** A Gini of 0.6 means different things in a library and a monorepo.
   Compare the same repository over time.
-- **Anything about an individual.** See the table above.
+- **Anything about a person.** See the table above.
 - **Anything about code quality.** Reveille receives history, paths and line counts, not file
   contents (Git reads the files to compute the counts). It cannot see a test, a review, or a defect.
 
@@ -76,7 +76,7 @@ differs, and `--format json` so a diff is readable.
 2. **Reconcile before relying.** `metadata.total_commits` should match
    `git rev-list --no-merges --count <commit>` over the same window; merge commits are excluded by
    design.
-3. **Know what it is not evidence of.** Author names and addresses are whatever the committer's Git
+3. **Know what it is not evidence of.** Author names and addresses are whatever the Git that made the commit
    was set to; Reveille does not verify them or read who reviewed, approved or merged a change.
    History shows changes were made, not that they were authorised.
 
@@ -97,7 +97,7 @@ Then:
    `reveille_version` and the commit read (`analysed_commit`, `head` for `state`,
    `repository.head_sha` for `summary`).
 4. **Pass `--deterministic`** for anything cached, diffed, or compared.
-5. **Never present a ranking as an assessment**, and never name an individual in a summary the
+5. **Never present a ranking as an assessment**, and never name a person in a summary the
    default report does not name. Reveille's findings follow this; so should anything built on them.
 6. **Count small numbers as identifying.** `summary` and `brief` name nobody, but with one or two
    people their counts can identify someone. `state` names no author but lists local paths and the

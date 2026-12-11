@@ -4,7 +4,7 @@
 contributor licence agreement ([CLA.md](CLA.md))
 
 This notice covers the personal data involved in contributing to Reveille. It is for
-contributors; what the tool's report contains about people is in the
+contributors; what a Reveille report contains about people is in the
 [User Guide](docs/USER_GUIDE.md#what-the-report-contains-about-people).
 
 ## Who is responsible
@@ -58,9 +58,8 @@ in any forks, it will continue to be accessible there"*
 The Developer Certificate of Origin, which you certify when you sign off, says so in clause (d):
 the record *"is maintained indefinitely and may be redistributed"*.
 
-Decide before you commit, not after. If you do
-not want your email address published permanently, configure Git to use a
-GitHub no-reply address first; see
+If you do not want your email address published permanently, configure Git to use a GitHub
+no-reply address before you commit; see
 <https://docs.github.com/en/account-and-profile/reference/email-addresses-reference>.
 A signed-off commit with a no-reply address is accepted here.
 
@@ -75,7 +74,7 @@ processing stop. Ask via the contact above. The position on each:
   existing commit, a correcting note can be added, and future commits can use
   whatever you prefer.
 - Erasure and objection: from anywhere other than Git history, yes. From
-  Git history, realistically no. Rewriting history changes every subsequent
+  Git history, in practice no. Rewriting history changes every subsequent
   commit hash, breaks every existing clone and fork, and does not reach copies
   other people already hold. That is a property of Git, not a
   refusal. Where retention is necessary to establish or defend the licence chain, that is also a
@@ -88,7 +87,7 @@ processing stop. Ask via the contact above. The position on each:
 
 GitHub hosts this repository, and its own
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-governs what it does with your data. Your relationship with GitHub is your own. Its terms say: *"By choosing to contribute Content to a public
+governs what it does with your data. Its terms say: *"By choosing to contribute Content to a public
 repository, you are choosing to and directing us to make such Content
 accessible to everyone on the internet."*
 (<https://docs.github.com/en/site-policy/github-terms/github-terms-of-service>)
@@ -106,7 +105,7 @@ Git history.
 
 Which regulations engage at all is recorded in [docs/COMPLIANCE.md](docs/COMPLIANCE.md), with the
 provision each conclusion rests on. In short, on the maintainer's reading: the maintainer is
-neither controller nor processor for the tool's operation, and the project is outside the Cyber
+neither controller nor processor for Reveille's operation, and the project is outside the Cyber
 Resilience Act, the Product Liability Directive, the EU Accessibility Act and the US export
 regulations, and is not an AI system under the AI Act. The Cyber Resilience Act and Product
 Liability Directive conclusions turn on the software being supplied outside the course of a
