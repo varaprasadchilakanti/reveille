@@ -68,20 +68,44 @@ def hostile(tmp_path: Path) -> tuple[Path, Path]:
     return repo, marker
 
 
+_EXCLUDING = ["--exclude-author", "nobody@e.test"]
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "command",
-    [["generate", "-o", "-"], ["summary"], ["who-changed", "a.txt"], ["validate"]],
-    ids=["generate", "summary", "who-changed", "validate"],
+    [
+        ["generate", "-o", "-", *_EXCLUDING],
+        ["summary", *_EXCLUDING],
+        # The head commit changed no file: with a path excluded it is read by hash.
+        ["summary", "--exclude-path", "zz"],
+        ["who-changed", "a.txt", *_EXCLUDING],
+        ["validate"],
+        ["state"],
+        ["brief", "--since", "2000-01-01", *_EXCLUDING],
+    ],
+    ids=[
+        "generate",
+        "summary",
+        "summary-excluding-a-path",
+        "who-changed",
+        "validate",
+        "state",
+        "brief",
+    ],
 )
 def test_no_read_runs_the_signature_program(hostile: tuple[Path, Path], command: list[str]) -> None:
     repo, marker = hostile
-    result = CliRunner().invoke(
-        app,
-        [*command, "--repo", str(repo), "--exclude-author", "nobody@e.test"]
-        if command[0] != "validate"
-        else [*command, "--repo", str(repo)],
-    )
+    result = CliRunner().invoke(app, [*command, "--repo", str(repo)])
+
+    assert result.exit_code == ExitCode.SUCCESS, result.stderr
+    assert not marker.exists(), "a program named in the repository's .git/config ran"
+
+
+@pytest.mark.integration
+def test_repos_runs_no_signature_program(hostile: tuple[Path, Path]) -> None:
+    repo, marker = hostile
+    result = CliRunner().invoke(app, ["repos", str(repo.parent)])
 
     assert result.exit_code == ExitCode.SUCCESS, result.stderr
     assert not marker.exists(), "a program named in the repository's .git/config ran"

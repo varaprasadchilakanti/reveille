@@ -25,6 +25,7 @@ from reveille.adapters.git_reader import (
     _parse_mailmap_line,
     _resolve_identity,
     _sum_numstat,
+    _well_formed_shas,
 )
 
 
@@ -420,3 +421,88 @@ def test_an_area_a_path_is_in_is_one_of_its_prefixes(path: str) -> None:
     compared = {a for a in areas if path.startswith(a + "/") or path == a}
 
     assert _directory_prefixes(path) & areas == compared
+
+
+@pytest.mark.unit
+def test_a_long_name_is_cut_with_a_mark() -> None:
+    """A cut name says it was cut, so it is not read as the whole name."""
+    name, _, _ = _identity("n" * 1000, "a@e.test", _Mailmap(), set())
+
+    assert name == "n" * 256 + "\u2026"
+
+
+_SHA = "a" * 40
+
+
+def _header(*fields: str) -> bytes:
+    return "\x1f".join(fields).encode()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "forged",
+    [
+        _header(_SHA, "F", "f@e.test", "0", "b" * 40),
+        _header(_SHA, "F", "f@e.test", "0", _SHA, "x"),
+    ],
+    ids=["other-end", "six-fields"],
+)
+def test_a_forged_record_beside_the_real_one_leaves_the_real_one_read(forged: bytes) -> None:
+    """Only a five-field record with the same commit hash at both ends counts as one."""
+    real = _header(_SHA, "A", "a@e.test", "0", _SHA)
+
+    assert _well_formed_shas([real, forged], {_SHA: _SHA}) == {_SHA: _SHA}
+
+
+@pytest.mark.unit
+def test_a_record_whose_ends_differ_is_not_read() -> None:
+    record = _header(_SHA, "F", "f@e.test", "0", "b" * 40).decode()
+
+    assert _parse_log_record(record, _Mailmap(), set(), {_SHA: _SHA}, set()) is None
+
+
+_TO_NEW = _Mailmap(by_email={"a@e.test": ("New", "n@e.test")})
+
+
+@pytest.mark.unit
+def test_a_name_from_before_the_mailmap_still_excludes() -> None:
+    """A value copied from `git log` names the commit's own author, not the mapped one."""
+    assert _identity("Old", "a@e.test", _TO_NEW, {"old"})[2] == {"old"}
+
+
+@pytest.mark.unit
+def test_a_co_author_name_from_before_the_mailmap_still_excludes() -> None:
+    matched: set[str] = set()
+
+    found, _ = _co_author_identities("Old <a@e.test>", _TO_NEW, {"old"}, matched, "x@e.test")
+
+    assert (found, matched) == ((), {"old"})
+
+
+@pytest.mark.unit
+def test_the_raw_fields_are_scrubbed_before_the_mailmap_and_the_exclusions() -> None:
+    """A control character inside a recorded field neither escapes the map nor an exclusion."""
+    assert _identity("Ol\x07d", "a\x07@e.test", _TO_NEW, {"old"}) == ("New", "n@e.test", {"old"})
+
+
+@pytest.mark.unit
+def test_what_the_mailmap_gives_is_scrubbed_as_the_commit_s_own_fields_are() -> None:
+    hostile = _Mailmap(by_email={"a@e.test": ("\u202eNe\x07w", "n\x07@e.test")})
+
+    assert _identity("A", "a@e.test", hostile, set())[:2] == ("New", "n@e.test")
+    found, _ = _co_author_identities("A <a@e.test>", hostile, set(), set(), "x@e.test")
+    assert found == (("New", "n@e.test"),)
+
+
+@pytest.mark.unit
+def test_a_mailmap_entry_for_the_account_maps_its_legacy_address() -> None:
+    """A legacy address joined to its account takes the entry written for the account."""
+    mailmap = _Mailmap(
+        by_email={"1+ana@users.noreply.github.com": ("Ana Real", "ana@real.test")},
+        noreply_usernames={"ana": "1+ana@users.noreply.github.com"},
+    )
+
+    assert _resolve_identity("ana", "ana@users.noreply.github.com", mailmap) == (
+        "Ana Real",
+        "ana@real.test",
+    )

@@ -615,12 +615,17 @@ def _why_none_counted(
         _read_or_empty(reader, None, None, exclude_authors, cutoff)
         dated_after = reader.commits_dated_after
     if dated_after and cutoff is not None:
-        later = "it" if dated_after == 1 else "them"
-        return (
-            f"{_count(dated_after)} dated after {cutoff.isoformat()}; "
-            f"pass --until with a later date to count {later}"
-        )
+        return _dated_after_reason(dated_after, cutoff)
     return reader.commits_on_another_branch()
+
+
+def _dated_after_reason(dated_after: int, cutoff: datetime.date) -> str:
+    """Say how many commits are dated after `cutoff` and how to count them, without a full stop."""
+    later = "it" if dated_after == 1 else "them"
+    return (
+        f"{_count(dated_after)} dated after {cutoff.isoformat()}; "
+        f"pass --until with a later date to count {later}"
+    )
 
 
 #: Areas whose earlier history is looked up for "active again", in one pass.
@@ -708,6 +713,8 @@ def brief_text(
         dated = reader.commit_date(from_commit) if from_commit and config.until else None
         late = dated is not None and config.until is not None and dated > config.until
         after = f" {point} is dated {dated}, after it." if late else ""
+        if reader.commits_dated_after and cutoff is not None:
+            after += f" {_dated_after_reason(reader.commits_dated_after, cutoff)}."
         raise EmptyRepositoryError(
             f"No commits since {point}{''.join(' ' + limit for limit in limits)}.{after}"
         ) from exc

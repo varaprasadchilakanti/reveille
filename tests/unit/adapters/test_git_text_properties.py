@@ -207,10 +207,10 @@ _LINE = st.text(st.characters(exclude_characters="\0\n"), min_size=1)
 
 @given(st.lists(_worktrees(_LINE), max_size=4))
 @example([Worktree(path="0\x1e0", branch=None, locked=False, prunable=False)]).via(
-    "found by Hypothesis: splitlines cut a path at U+001E"
+    "a path holding U+001E, where splitlines cuts a line"
 )
 @example([Worktree(path="/w", branch="b\u2028", locked=False, prunable=False)]).via(
-    "found by Hypothesis: strip took U+2028 from the last branch name"
+    "a last branch name ending in U+2028, which strip removes"
 )
 def test_newline_separated_worktrees_read_back_whole(trees: list[Worktree]) -> None:
     output = "".join(_porcelain(t, "\n") for t in trees)
@@ -252,7 +252,7 @@ def _parsed(name: str, email: str, proper: str = "") -> list[Commit]:
 
 @given(_HOSTILE, _HOSTILE, _HOSTILE)
 @example("\u200b", "\u202eev@e.test", "").via(
-    "found by Hypothesis: an address standing in for an empty name kept a bidi override"
+    "an address standing in for an empty name, holding a bidi override"
 )
 def test_a_log_record_never_shows_a_control_or_hidden_character(
     name: str, email: str, proper: str

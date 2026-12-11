@@ -15,10 +15,15 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
-- The `--exclude-path` help now says a commit that changed no file is not counted once a path is
-  excluded, as the user guide does. `init --help` now says it runs at a repository root and exits
-  2 elsewhere, even with `--output`, except `-o -`. The user guide now says only `generate` writes
-  progress and takes `--quiet`.
+- `who-changed src/../src`, given relative from outside the repository or from its root, was refused
+  as climbing out of the repository, and from a subdirectory `../../repo/src` was answered, though
+  it leaves the repository and comes back through a directory of its name. A relative path is now
+  taken from the root with `..` by name, as Git takes it: the first is `src`, the second is refused
+  (exit 2), as is any path that `..` takes above the root.
+- `brief` whose every commit since its start is dated after today said only "No commits since";
+  it now says how many are dated after today and to pass `--until`, as the `repos` row does.
+- `init --help` now says it runs at a repository root and exits 2 elsewhere, even with `--output`,
+  except `-o -`. The user guide now says only `generate` writes progress and takes `--quiet`.
 - Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
   U+061C) in a name as an escape, such as `\u200f`, as they show every direction control, since
   an obeyed one can reorder what follows it; JSON keeps the mark. The 0.10.0 notes named only
@@ -34,9 +39,11 @@ before 0.8.0 predate the convention and are left as they were released.
   leaving the repository was refused as outside it. The path inside the repository is now read as
   written, as Git reads it and as a path relative to the root already was; `..` in an absolute
   path is taken by name, as Git takes it.
-- The user guide now states that with any `--exclude-path`, even one that matches nothing, a
-  commit that changed no file is not counted, nor an author whose only commit it was. The counts
-  are unchanged.
+- With any `--exclude-path`, even one that matched nothing, a commit that changed no file
+  (`git commit --allow-empty`) was not counted, nor an author whose only commit it was, and the
+  first and last commit dates and co-author credits were computed without it (0.10.x is affected).
+  It is now counted, as without the option. With a path excluded, finding such commits adds two
+  Git listings, and two reads of those found: their records and their co-authors.
 - `validate` on a new orphan branch said the repository "contains no commits" while other
   branches had some. It still exits 1, as `generate` does there, and now names a branch that has
   commits.
@@ -110,6 +117,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Changed
 
+- `--since` and `--until`, and `since` and `until` in `reveille.toml`, take only YYYY-MM-DD, as the
+  help says. `20200101` and ISO week dates such as `2020-W01-1` (2019-12-30) were read too; they
+  now exit 2, or are a configuration error in `reveille.toml`. Write `2020-01-01`. The error for an
+  impossible date such as `2020-02-30` now says it must be a date in that form.
 - Line counts are read by up to eight Git processes at once, no more than the CPUs Reveille may
   run on or a cgroup v2 CPU quota allows. On a 4,376-commit repository `generate` took 2.2 s
   instead of 6.2 s with 20 CPUs, 3.7 s instead of 5.6 s with two cores, and about as long as before

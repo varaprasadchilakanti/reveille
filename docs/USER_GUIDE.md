@@ -40,7 +40,8 @@ the merges in the branch and window, whoever made them (`--exclude-author` does 
 summary text states it when it is not zero.
 
 **Writing.** Reveille never changes the repository's Git data (history, refs, index, objects or
-configuration), and refuses any output path inside `.git`. It writes one file: the report.
+configuration), and refuses any output path inside `.git`. `generate` writes one file, the report;
+`init` writes the files it names; every other command writes only to standard output and stderr.
 
 **Identity.** A contributor is keyed on author email, not display name: someone who committed under
 two names is one person, shown under the name from their latest commit. A `.mailmap` at the
@@ -180,14 +181,11 @@ Leaves a file or directory out of every figure: commits, lines, hotspots, file t
 path is relative to the repository root, whichever directory you run from, and matched literally:
 `*.md` is a file of that name, not a pattern, and a space at either end is part of the path. A
 directory takes everything under it. A commit that changed only excluded paths is not counted; one
-that also changed something else is counted, without the excluded lines. With any path excluded, a
-commit that changed no file (`git commit --allow-empty`) is not counted either, nor its author if
-that was their only commit, and every figure is computed without it, the first and last commit
-dates and co-author credits included: Git selects the commits by the files they changed. A path no
-commit on the branch ever changed is reported on stderr (usually a typo). The paths are stated in
-the report header, the summary and the JSON `provenance.filters.exclude_paths`. `generate`,
-`summary` and `brief` accept it; in `reveille.toml`, which only `generate` reads, it is `[filters]
-exclude_paths`.
+that also changed something else is counted, without the excluded lines. A commit that changed no
+file (`git commit --allow-empty`) is counted, as without the option. A path no commit on the branch
+ever changed is reported on stderr (usually a typo). The paths are stated in the report header, the
+summary and the JSON `provenance.filters.exclude_paths`. `generate`, `summary` and `brief` accept
+it; in `reveille.toml`, which only `generate` reads, it is `[filters] exclude_paths`.
 
 ```bash
 reveille generate --exclude-path vendor --exclude-path docs/generated
@@ -370,7 +368,8 @@ reveille who-changed src/parser/lexer.c --since 2026-01-01
 
 Takes a path (literal, inside the repository; relative to the current directory when you run it
 inside the repository, else to the repository's root; inside the repository it is read as written,
-as Git reads it, so with `dl` a link to `d`, `dl/f` is not `d/f`) and the options of `summary`
+as Git reads it, so with `dl` a link to `d`, `dl/f` is not `d/f`, and `dl/../d/f` is `d/f`; a path
+that `..` takes above the repository is refused, exit 2) and the options of `summary`
 except `--exclude-path` and `--format markdown`, plus `--limit` (default 20). The answer lists the
 path's authors alphabetically, the five who changed it most recently (the people to ask first),
 automated accounts and co-authors apart, and when the path was last changed. It gives no count or
