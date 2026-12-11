@@ -233,6 +233,10 @@ file beside it.
 Each permits use, modification and redistribution with its notice kept. None is copyleft, so
 none places a condition on Reveille's own licence.
 
+`tests/unit/test_dependency_licences.py` holds this table to the installed packages: each row must
+match the package's `License-Expression`, else its `License` field, else its licence file, and a
+runtime package in `poetry.lock` with no row, or with a copyleft licence, fails it.
+
 ## Liability
 
 Apache-2.0 §§7-8 disclaim warranty and limit liability as far as applicable law allows; §8 itself
