@@ -242,8 +242,8 @@ the highest count.
 
 ### `--limit`
 
-Bounds every list of people to this many. It removes nobody from the figures. JSON states the full
-total and a `truncated` flag beside each list, and a cut CSV is announced on stderr. In the HTML
+Bounds every list of people to this many. It removes nobody from the figures. JSON states beside
+each list its full total and whether it was cut, and a cut CSV is announced on stderr. In the HTML
 report it sets how many people the contributor table, the heatmap's list and the lines chart name.
 Without it the HTML names the first 1,000 and says so when it leaves anyone out
 ([ADR 0029](adr/0029-the-html-names-a-bounded-list.md)); JSON and CSV have no default bound.
@@ -586,7 +586,7 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
   "schema_version": "1.3",
   "metadata": { "name": "...", "analysed_branch": "main", "...": "..." },
   "provenance": {
-    "reveille_version": "0.10.0",
+    "reveille_version": "0.11.0",
     "head_sha": "…",
     "deterministic": false,
     "mailmap_applied": true,
@@ -1008,7 +1008,7 @@ The SPACE framework (Forsgren et al., 2021) holds that "developer productivity i
 an individual's activity levels". DORA's metrics are defined for applications and services, not
 people. Activity metrics are easy to game and systematically misread review-heavy, mentoring,
 part-time and on-call work as low output. A contributor who spends a quarter unblocking colleagues
-and deleting a subsystem will rank below one who committed generated files.
+and mentoring can rank below one who committed generated files.
 
 Read a tier as a description of the shape of participation in one window. It is not a statement
 about a person. The military designations are labels on a score of commit volume and regularity,

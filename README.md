@@ -278,8 +278,8 @@ contributor.
 **What this measures is the volume and regularity of commits, not contribution, productivity,
 or value.** The weights are a documented judgement, not a derived model. The SPACE framework
 (Forsgren et al., 2021) holds that "developer productivity is about more than an individual's
-activity levels". A contributor who spends a quarter reviewing others' work and deleting a
-subsystem will rank below one who committed generated files. The military tier names are labels on
+activity levels". A contributor who spends a quarter reviewing others' work and mentoring can
+rank below one who committed generated files. The military tier names are labels on
 a score of commit volume and regularity, not an evaluation of anyone. The formula and the tier table
 are in the
 [User Guide](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#the-ranking-algorithm).

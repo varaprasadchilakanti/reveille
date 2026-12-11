@@ -1444,11 +1444,15 @@ class GitReader:
                 return name
         return None
 
-    def no_commits_reason(self) -> str:
+    def no_commits_reason(self, next_step: str = "Name one, for example --branch {name}.") -> str:
         """Say why an unborn HEAD gives nothing to read, naming a branch or tag with commits.
 
         A new orphan branch is unborn while the repository's other branches are not,
         and a mirror's commits may be held by tags alone.
+
+        Args:
+            next_step: The sentence after the reason, with `{name}` for the branch or tag,
+                so that a command without `--branch` suggests one that runs.
 
         Returns:
             One or two sentences.
@@ -1463,7 +1467,7 @@ class GitReader:
         holders = "other branches" if kind == "branch" else "tags"
         return (
             f"The current branch '{self._resolve_active_branch()}' has no commits yet; "
-            f"{holders} do. Name one, for example --branch {shell_word(name)}."
+            f"{holders} do. " + next_step.format(name=shell_word(name))
         )
 
     def commits_on_another_branch(self) -> str | None:
@@ -1913,11 +1917,14 @@ class GitReader:
         Raises:
             RepositoryError: If Git cannot read them, or writes what was not asked.
         """
-        shas = [
-            sha
-            for sha in (_record_sha(record) for record in records if _names_an_arrow(record))
-            if sha in trusted
-        ]
+        # Once each: a forged record can repeat a hash, and Git lists a repeated one once.
+        shas = list(
+            dict.fromkeys(
+                sha
+                for sha in (_record_sha(record) for record in records if _names_an_arrow(record))
+                if sha in trusted
+            )
+        )
         if not shas:
             return {}
         args = ["-z", *("--format=%H" if arg == _LOG_FORMAT else arg for arg in listed_args)]

@@ -216,7 +216,7 @@ Reveille's own code; the vendored files carry their own licences.
 
 **What Reveille runs on.** The Python packages Reveille depends on are installed beside it, each
 with its own licence files, and Reveille redistributes none of them. At the versions in
-`poetry.lock` on 2026-10-23, read from each package's metadata and licence file:
+`poetry.lock` at 0.11.0, read from each package's metadata and licence file:
 
 | Licence | Packages |
 |---|---|

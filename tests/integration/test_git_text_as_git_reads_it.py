@@ -267,6 +267,20 @@ def test_a_name_status_read_of_an_arrow_path_is_not_read_again(repo: Path) -> No
     assert "x => src/main.py" in {stats.path for stats in reader.file_stats}
 
 
+def test_an_author_name_naming_an_earlier_rename_does_not_stop_the_read(repo: Path) -> None:
+    """A forged record repeats a rename's hash; that commit is read again once, not twice."""
+    _git(repo, "mv", "a", "b")
+    _commit(repo, "rename")
+    renamed = _git(repo, "rev-parse", "HEAD").strip()
+    _git(repo, "mv", "b", "c")
+    _commit(repo, "forged", name=f"foo\x1e{renamed}\x1fa\x1fb\x1fc")
+
+    code, payload = _json(repo)
+
+    assert code == 0, payload
+    assert payload["metadata"]["total_commits"] == 2
+
+
 @_NO_ARROWS_ON_WINDOWS
 def test_an_arrow_without_spaces_is_part_of_the_path(repo: Path) -> None:
     (repo / "x=>y").mkdir()
