@@ -6,8 +6,8 @@ Only the current stable release receives security fixes.
 
 | Version  | Supported |
 |----------|-----------|
-| 0.10.x   | Yes       |
-| < 0.10.0 | No        |
+| 0.11.x   | Yes       |
+| < 0.11.0 | No        |
 
 ## Reporting a Vulnerability
 
@@ -180,7 +180,7 @@ by `tests/integration/test_discovered_config_output_outside.py`, which fails wit
 The commit-date fix covered the history read that `generate` and `summary` use. In 0.10.0, `state`
 still stopped with an unhandled error when any branch's last commit carried a time after the year
 9999 or before 1970, and `brief` did on a commit after 9999 in the range it reads; nothing was
-written or sent. The next release fixes both (CHANGELOG, Unreleased, Security), with tests in
+written or sent. 0.11.0 fixes both (CHANGELOG, 0.11.0, Security), with tests in
 `tests/integration/test_dates_at_the_ends_of_the_calendar.py`.
 
 v0.9.0 closed eleven more, each with a regression test:

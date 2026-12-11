@@ -13,112 +13,17 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ## [Unreleased]
 
-### Fixed
+---
 
-- A path holding `=>`, such as a directory named `x => src`, was read as a rename and counted
-  under the wrong path (here `src`). Without `-z`, Git prints the two alike. A commit whose file
-  list holds `=>`, which includes every commit with a rename, is now read again with `-z`, where a
-  rename has its own fields, so hotspots and areas name the path as it is. This is one more Git
-  process per read, for those commits only, run after the history read rather than beside it.
-- `who-changed src/../src`, given relative from outside the repository or from its root, was refused
-  as climbing out of the repository, and from a subdirectory `../../repo/src` was answered, though
-  it leaves the repository and comes back through a directory of its name. A relative path is now
-  taken from the root with `..` by name, as Git takes it: the first is `src`, the second is refused
-  (exit 2), as is any path that `..` takes above the root.
-- `brief` whose every commit since its start is dated after today said only "No commits since";
-  it now says how many are dated after today and to pass `--until`, as the `repos` row does.
-- `init --help` now says it runs at a repository root and exits 2 elsewhere, even with `--output`,
-  except `-o -`. The user guide now says only `generate` writes progress and takes `--quiet`.
-- Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
-  U+061C) in a name as an escape, such as `\u200f`, as they show every direction control, since
-  an obeyed one can reorder what follows it; JSON keeps the mark. The 0.10.0 notes named only
-  remotes, branches and addresses for HTML and CSV.
-- `repos` called a repository `empty`, with nothing said, when it had commits and none was
-  counted. Its row now gives the reason when HEAD names a branch with no commits while a branch or
-  tag has some (a mirror whose default branch was renamed), or every commit is dated after a window
-  that ends today; the row stays `empty` and the exit code 0. When none of its commits could be
-  read, the row is `not_read`, as `summary` exits 2 there, so a directory holding only such
-  repositories now exits 2. `reason` may now be set on an `empty` row, in JSON and CSV too.
-- `who-changed` resolved a directory link in a path given absolute, or relative from inside the
-  repository: with `dl` a link to `d`, `dl/f` was answered as `d/f`, and a path through a link
-  leaving the repository was refused as outside it. The path inside the repository is now read as
-  written, as Git reads it and as a path relative to the root already was; `..` in an absolute
-  path is taken by name, as Git takes it.
-- With any `--exclude-path`, even one that matched nothing, a commit that changed no file
-  (`git commit --allow-empty`) was not counted, nor an author whose only commit it was, and the
-  first and last commit dates and co-author credits were computed without it (0.10.x is affected).
-  It is now counted, as without the option. With a path excluded, finding such commits adds two
-  Git listings, and two reads of those found: their records and their co-authors.
-- `validate` on a new orphan branch said the repository "contains no commits" while other
-  branches had some. It still exits 1, as `generate` does there, and now names a branch that has
-  commits.
-- When HEAD names a branch with no commits and only tags have some, `summary`, `brief`,
-  `who-changed`, `generate` and `validate` said the repository "contains no commits", while
-  `repos` named the tag. They still exit 1 and now name a tag, for example `--branch v1`.
-- A command Reveille suggests, such as `Next: reveille brief --from <tag>` or the `--branch` and
-  `--output` suggestions in an error, named something else when its word held a character text output shows
-  as an escape (a control, U+2028, a direction mark, a tag character): inside plain quotes a shell
-  kept the six characters `\u2028`. Such a word is now quoted `$'...'`, which bash reads as the
-  character; dash does not.
-- A line feed in a directory name was printed as is in error messages, warnings, `--verbose`
-  lines, and the lines naming a written file or a valid repository (`validate`, `generate`,
-  `init`), so the rest of the name read as a line of its own. It is now shown as `\x0a`. Two
-  configuration errors, an auto-discovered file that cannot be read and its output path outside
-  the repository, were two lines each and are now one, reworded to read as one.
-- On Windows with Python 3.11 or 3.12, writing over an existing report, or `init --force`, failed
-  with a `TypeError`.
-- On Windows, `generate -o -` as HTML stopped on every repository, and CSV and `who-changed` on a
-  name outside the locale's code page, with "This is a defect in Reveille".
-- On Windows, `state` in a linked worktree marked no worktree as current: Git lists `C:/a/b`.
-- On Windows, a commit dated after the year 3000 was skipped as undatable; Python's
-  `fromtimestamp` stops there. Git takes dates to 9999.
-- On Windows, `repos` stopped on a `.git` or `commondir` file naming a path that is not UTF-8;
-  such a path names nothing there.
-- On Windows, a `.mailmap` that is a directory was reported as unreadable; it is passed over,
-  as elsewhere.
-- On Windows, `repos` hid a `core.worktree` inside the searched directory as a path outside it.
-- On Windows, `who-changed /etc/hosts` reached Git instead of being refused as outside the
-  repository: the path has a root but no drive.
-- On Windows, a current branch whose name is not UTF-8 stopped every command that read it:
-  Windows cannot pass the byte to Git. Git is given `HEAD`, the same commit.
-- With `core.quotePath` set false, in the user's or the repository's Git config, `generate` as
-  HTML stopped with "This is a defect in Reveille" on a repository holding a file name that is
-  not UTF-8. Reveille now has Git quote such names, as Git does by default.
-- When no commit at all could be read, `generate`, `summary`, `brief` and `validate` exited 1, as
-  if the window were empty. They now exit 2, "No commit was counted, and N commits in the window
-  could not be read", as the window may not be empty.
-- A `--branch` value, or `branch =` in `reveille.toml`, that is not one commit, such as `^main`, was
-  accepted and gave an empty result (exit 1). It is now refused with exit 2.
-- `--exclude-path " sp"` excluded `sp`: spaces around a path were removed. They are now kept, so
-  a path with a stray space, on the command line or in `reveille.toml`, no longer matches the path
-  without it, and the warning that it matched nothing quotes it. A path of spaces alone is still
-  refused.
-- `state` gave too high a merged-branch count when a branch name held a no-break space (U+00A0).
-- `brief` cut a tag name at a line separator (U+2028) or U+0085.
-- With Git older than 2.36, `state` and the report cut a worktree path holding U+001E, U+0085 or
-  U+2028 in two, and dropped those characters from the end of the last branch name.
-- When an author's or co-author's name is empty once cleaned, the address shown in its place kept
-  the direction controls, zero-width spaces and byte order marks removed from names, shown as
-  `\uXXXX`. They are now removed from the shown name, which is empty if the address holds nothing
-  else; the address itself keeps them.
-- A `.mailmap` name lost a leading or trailing vertical tab or form feed, which Git keeps, so a
-  four-field entry could match a commit name Git's does not.
-- A repository in a directory whose name ends in a space or U+2028 was refused as having its
-  working tree elsewhere, or, run from a subdirectory of a linked worktree so named, as not a Git
-  repository.
-- A full clone was refused as partial when a remote whose name holds a space had `promisor` false.
-- Paths Git hands over are read as Git reads them: a line ends at a line feed only, and nothing is
-  stripped. A space or U+2028 at the end of a path, or U+2028 within it, hid a named pipe from
-  the check made before Git runs, so Git waited until the deadline, at times reported as "a defect
-  in Reveille". Affected: `objects/info/alternates`, `info/attributes` read from a linked
-  worktree, a quoted `core.attributesFile`, and a Git directory a `.git` file or `commondir` names.
-- "This repository has N replace refs" counted a ref whose name holds U+2028 as two; the grafts
-  note was missing in a linked worktree of a bare repository whose path ends in U+2028.
-- A GitHub no-reply address followed by U+2028 was taken for that account's address, so the
-  account's other commits were shown under it.
-- `filelock`, a dependency of `virtualenv` that was never in the wheel, was 4.2.10 in the
-  development lock and 4.2.5 in the pins of CI's pre-commit job; OSV lists 30 advisories for
-  each. Both are now 4.3.2.
+## [0.11.0] — 2026-12-11 — Git Text Read as Git Reads It, Windows, and Security Fixes
+
+### Added
+
+- The guide printed by `reveille skill` says the counts are not a measure of anyone's
+  contribution and must not be used to judge people, and points to `schema_version` and
+  `--deterministic`. Its SKILL.md form carries a `compatibility` field.
+- README badge for coverage.
+- CI runs the test suite on Windows and macOS, with CPython 3.11 and 3.14.
 
 ### Changed
 
@@ -163,13 +68,121 @@ before 0.8.0 predate the convention and are left as they were released.
   `git status`, `git worktree list`, log records and `--numstat`, and check each parser gives back
   the parts; one compares quoted paths with what Git lists.
 
+### Fixed
+
+- A path holding `=>`, such as a directory named `x => src`, was read as a rename and counted
+  under the wrong path (here `src`). Without `-z`, Git prints the two alike. A commit whose file
+  list holds `=>`, which includes every commit with a rename, is now read again with `-z`, where a
+  rename has its own fields, so hotspots and areas name the path as it is. This is one more Git
+  process per read, for those commits only, run after the history read rather than beside it.
+- `who-changed src/../src`, given relative from outside the repository or from its root, was refused
+  as climbing out of the repository, and from a subdirectory `../../repo/src` was answered, though
+  it leaves the repository and comes back through a directory of its name. A relative path is now
+  taken from the root with `..` by name, as Git takes it: the first is `src`, the second is refused
+  (exit 2), as is any path that `..` takes above the root.
+- `brief` whose every commit since its start is dated after today said only "No commits since";
+  it now says how many are dated after today and to pass `--until`, as the `repos` row does.
+- `init --help` now says it runs at a repository root and exits 2 elsewhere, even with `--output`,
+  except `-o -`. The user guide now says only `generate` writes progress and takes `--quiet`.
+- Since 0.10.0 the HTML report, CSV and text output show a direction mark (U+200E, U+200F,
+  U+061C) in a name as an escape, such as `\u200f`, as they show every direction control, since
+  an obeyed one can reorder what follows it; JSON keeps the mark. The 0.10.0 notes named only
+  remotes, branches and addresses for HTML and CSV.
+- `repos` called a repository `empty`, with nothing said, when it had commits and none was
+  counted. Its row now gives the reason when HEAD names a branch with no commits while a branch or
+  tag has some (a mirror whose default branch was renamed), or every commit is dated after a window
+  that ends today; the row stays `empty` and the exit code 0. When none of its commits could be
+  read, the row is `not_read`, as `summary` exits 2 there, so a directory holding only such
+  repositories now exits 2. `reason` may now be set on an `empty` row, in JSON and CSV too.
+- `who-changed` resolved a directory link in a path given absolute, or relative from inside the
+  repository: with `dl` a link to `d`, `dl/f` was answered as `d/f`, and a path through a link
+  leaving the repository was refused as outside it. The path inside the repository is now read as
+  written, as Git reads it and as a path relative to the root already was; `..` in an absolute
+  path is taken by name, as Git takes it.
+- With any `--exclude-path`, even one that matched nothing, a commit that changed no file
+  (`git commit --allow-empty`) was not counted, nor an author whose only commit it was, and the
+  first and last commit dates and co-author credits were computed without it (0.10.x is affected).
+  It is now counted, as without the option. With a path excluded, finding such commits adds two
+  Git listings, and two reads of those found: their records and their co-authors.
+- `validate` on a new orphan branch said the repository "contains no commits" while other
+  branches had some. It still exits 1, as `generate` does there, and now names a branch that has
+  commits and a command that reads it (`reveille summary --branch main`), since `validate` has no
+  `--branch`.
+- When HEAD names a branch with no commits and only tags have some, `summary`, `brief`,
+  `who-changed`, `generate` and `validate` said the repository "contains no commits", while
+  `repos` named the tag. They still exit 1 and now name a tag, for example `--branch v1`.
+- A command Reveille suggests, such as `Next: reveille brief --from <tag>` or the `--branch` and
+  `--output` suggestions in an error, named something else when its word held a character text output shows
+  as an escape (a control, U+2028, a direction mark, a tag character): inside plain quotes a shell
+  kept the six characters `\u2028`. Such a word is now quoted `$'...'`, which bash reads as the
+  character; dash does not.
+- A line feed in a directory name was printed as is in error messages, warnings, `--verbose`
+  lines, and the lines naming a written file or a valid repository (`validate`, `generate`,
+  `init`), so the rest of the name read as a line of its own. It is now shown as `\x0a`. Two
+  configuration errors, an auto-discovered file that cannot be read and its output path outside
+  the repository, were two lines each and are now one, reworded to read as one.
+- On Windows with Python 3.11 or 3.12, writing over an existing report, or `init --force`, failed
+  with a `TypeError`.
+- On Windows, `generate -o -` as HTML stopped on every repository, and CSV and `who-changed` on a
+  name outside the locale's code page, with "This is a defect in Reveille".
+- On Windows, `state` in a linked worktree marked no worktree as current: Git lists `C:/a/b`.
+- On Windows, a commit dated after the year 3000 was skipped as undatable; Python's
+  `fromtimestamp` stops there. Git takes dates to 9999.
+- On Windows, `repos` stopped on a `.git` or `commondir` file naming a path that is not UTF-8;
+  such a path names nothing there.
+- On Windows, a `.mailmap` that is a directory was reported as unreadable; it is passed over,
+  as elsewhere.
+- On Windows, `repos` hid a `core.worktree` inside the searched directory as a path outside it.
+- On Windows, `who-changed /etc/hosts` reached Git instead of being refused as outside the
+  repository: the path has a root but no drive.
+- On Windows, a current branch whose name is not UTF-8 stopped every command that read it:
+  Windows cannot pass the byte to Git. Git is given `HEAD`, the same commit.
+- With `core.quotePath` set false, in the user's or the repository's Git config, `generate` as
+  HTML stopped with "This is a defect in Reveille" on a repository holding a file name that is
+  not UTF-8. Reveille now has Git quote such names, as Git does by default.
+- When no commit at all could be read, `generate`, `summary`, `brief`, `validate` and
+  `who-changed` exited 1, as if the window were empty. They now exit 2, "No commit was counted, and N commits in the window
+  could not be read", as the window may not be empty.
+- A `--branch` value, or `branch =` in `reveille.toml`, that is not one commit, such as `^main`, was
+  accepted and gave an empty result (exit 1). It is now refused with exit 2.
+- `--exclude-path " sp"` excluded `sp`: spaces around a path were removed. They are now kept, so
+  a path with a stray space, on the command line or in `reveille.toml`, no longer matches the path
+  without it, and the warning that it matched nothing quotes it. A path of spaces alone is still
+  refused.
+- `state` gave too high a merged-branch count when a branch name held a no-break space (U+00A0).
+- `brief` cut a tag name at a line separator (U+2028) or U+0085.
+- With Git older than 2.36, `state` and the report cut a worktree path holding U+001E, U+0085 or
+  U+2028 in two, and dropped those characters from the end of the last branch name.
+- When an author's or co-author's name is empty once cleaned, the address shown in its place kept
+  the direction controls, zero-width spaces and byte order marks removed from names, shown as
+  `\uXXXX`. They are now removed from the shown name, which is empty if the address holds nothing
+  else; the address itself keeps them.
+- A `.mailmap` name lost a leading or trailing vertical tab or form feed, which Git keeps, so a
+  four-field entry could match a commit name Git's does not.
+- A repository in a directory whose name ends in a space or U+2028 was refused as having its
+  working tree elsewhere, or, run from a subdirectory of a linked worktree so named, as not a Git
+  repository.
+- A full clone was refused as partial when a remote whose name holds a space had `promisor` false.
+- Paths Git hands over are read as Git reads them: a line ends at a line feed only, and nothing is
+  stripped. A space or U+2028 at the end of a path, or U+2028 within it, hid a named pipe from
+  the check made before Git runs, so Git waited until the deadline, at times reported as "a defect
+  in Reveille". Affected: `objects/info/alternates`, `info/attributes` read from a linked
+  worktree, a quoted `core.attributesFile`, and a Git directory a `.git` file or `commondir` names.
+- "This repository has N replace refs" counted a ref whose name holds U+2028 as two; the grafts
+  note was missing in a linked worktree of a bare repository whose path ends in U+2028.
+- A GitHub no-reply address followed by U+2028 was taken for that account's address, so the
+  account's other commits were shown under it.
+- `filelock`, a dependency of `virtualenv` that was never in the wheel, was 4.2.10 in the
+  development lock and 4.2.5 in the pins of CI's pre-commit job; OSV lists 30 advisories for
+  each. Both are now 4.3.2.
+
 ### Security
 
 - `state` stopped with "This is a defect in Reveille" when a branch's last commit carried a time
   after the year 9999 or before 1970, and `brief --from` did when a commit it reads carried one
   after 9999 (0.10.0 is affected). Nothing was written or sent. A commit before 1970 in that read
   took the date of the commit after it instead. `state` now counts such a branch and does not call
-  it quiet; `brief` skips the commit, as `generate` does, but says nothing of it. When the current
+  it quiet; `brief` skips the commit and warns on stderr, as `generate` does. When the current
   commit is the one, `state` shows no last commit date and calls no branch quiet. `SECURITY.md`
   listed the crash on a forged commit date as closed in 0.8.0; that fix covered the history read of
   `generate` and `summary`, and `SECURITY.md` now says so.
@@ -208,14 +221,6 @@ before 0.8.0 predate the convention and are left as they were released.
 - SECURITY.md states how a vulnerability in a dependency, or in the embedded plotly.js bundle,
   is fixed.
 - Source archives of the repository include `.github/`; `.gitattributes` excluded it.
-
-### Added
-
-- The guide printed by `reveille skill` says the counts are not a measure of anyone's
-  contribution and must not be used to judge people, and points to `schema_version` and
-  `--deterministic`. Its SKILL.md form carries a `compatibility` field.
-- README badge for coverage.
-- CI runs the test suite on Windows and macOS, with CPython 3.11 and 3.14.
 
 ---
 
@@ -2547,7 +2552,8 @@ interpolation into `run:` steps).
 
 ---
 
-[Unreleased]: https://github.com/varaprasadchilakanti/reveille/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/varaprasadchilakanti/reveille/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/varaprasadchilakanti/reveille/releases/tag/v0.11.0
 [0.10.0]: https://github.com/varaprasadchilakanti/reveille/releases/tag/v0.10.0
 [0.9.0]: https://github.com/varaprasadchilakanti/reveille/releases/tag/v0.9.0
 [0.8.1]: https://github.com/varaprasadchilakanti/reveille/releases/tag/v0.8.1
