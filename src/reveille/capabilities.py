@@ -21,7 +21,8 @@ from reveille import __version__
 from reveille.config import OutputFormat
 from reveille.domain.models import SCHEMA_VERSION
 
-# This document's shape version, separate from the release and report schema.
+# This document's shape version, separate from the release and report schema; bumped by the
+# same rule (major: a removal or a rename, minor: an added field).
 CAPABILITIES_VERSION = "1.1"
 
 _SUMMARY = (

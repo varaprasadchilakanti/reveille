@@ -616,7 +616,8 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
 ```
 
 - **`schema_version`** changes when the shape changes, not when Reveille does. A major bump means
-  a removal or a rename, and a minor bump means an additive field.
+  a removal or a rename, and a minor bump means an additive field. The shape is the set of key
+  paths; a changed value type is not part of it.
 - **`provenance`** records what produced the numbers, so two reports that disagree can be
   reconciled. `metadata.analysis_since` is the date of the earliest commit read, which can be later
   than the day asked for; `provenance.filters.requested_since` is the day asked for, or null (the
