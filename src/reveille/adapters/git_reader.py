@@ -872,9 +872,19 @@ class GitReader:
                     f"'{repo_path}' is a Git repository, but its .git directory "
                     "cannot be read. Check the permissions on it."
                 ) from exc
+            # A location variable can make a healthy repository unreadable, or stop the
+            # search up from a subdirectory; Git's own message does not name it.
+            redirecting = sorted((_REPOSITORY_VARIABLES - {"GIT_INDEX_FILE"}) & os.environ.keys())
+            one = len(redirecting) == 1
+            unset = (
+                f" {' and '.join(redirecting)} {'is' if one else 'are'} set in the environment, "
+                f"which can cause this: unset {'it' if one else 'them'} and run again."
+                if redirecting
+                else ""
+            )
             raise RepositoryError(
                 f"'{repo_path}' is not a valid Git repository. "
-                "Give a directory inside a working tree, or a bare repository."
+                f"Give a directory inside a working tree, or a bare repository.{unset}"
             ) from exc
         except NoSuchPathError as exc:
             raise RepositoryError(f"'{repo_path}' does not exist.") from exc

@@ -40,6 +40,8 @@ before 0.8.0 predate the convention and are left as they were released.
   commits since"; it now names a branch or tag that has commits, as `brief` without them does.
 - `--config <directory>` said "cannot be read: [Errno 21] Is a directory: 3"; it now says the path
   is not a regular file, as for a named pipe.
+- "Not a valid Git repository" now names `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR` or
+  `GIT_OBJECT_DIRECTORY` when one is set in the environment, since each can cause it.
 
 ---
 
