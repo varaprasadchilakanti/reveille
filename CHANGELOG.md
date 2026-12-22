@@ -36,6 +36,8 @@ before 0.8.0 predate the convention and are left as they were released.
   line break in a path as a space. Each path is now its own bar: a backslash is doubled, a tab,
   carriage return or line feed is written `\t`, `\r` or `\n`, and a path with a space at either
   end, or starting with `'`, is wrapped in single quotes.
+- `brief --from <revision>` or `--since <date>` on a current branch with no commits said "No
+  commits since"; it now names a branch or tag that has commits, as `brief` without them does.
 ---
 
 ## [0.11.0] — 2026-12-11 — Git Text Read as Git Reads It, Windows, and Security Fixes

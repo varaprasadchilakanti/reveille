@@ -655,15 +655,16 @@ def brief_text(
         carried: The options the suggested next brief repeats, as the caller gave them.
 
     Raises:
-        EmptyRepositoryError: If nothing changed after the point.
+        EmptyRepositoryError: If nothing changed after the point, or the current
+            branch has no commits.
+        RepositoryError: If the start point or the branch names no commit.
     """
     reader = GitReader(config.repo_path)
     if from_revision is None and config.since is None:
         # Settle the branch first, so "no tag" is never said for another reason.
         if config.branch is not None:
             reader.resolve_commit(reader.branch_revision(config.branch))
-        elif reader.resolve_head_sha() is None:
-            raise EmptyRepositoryError(reader.no_commits_reason())
+        _refuse_an_unborn_current_branch(reader, config.branch)
         # With --until, a tag after it would start the brief after its own end (ADR 0031).
         from_revision = reader.latest_tag(reader.branch_revision(config.branch), config.until)
         if from_revision is None:
@@ -675,7 +676,9 @@ def brief_text(
         # Resolved as a tag: a tag named like a commit hash would resolve to that commit.
         from_commit: str | None = reader.resolve_commit(f"refs/tags/{from_revision}")
     else:
+        # A revision that names nothing cannot run (exit 2), whatever the branch holds.
         from_commit = reader.resolve_commit(from_revision) if from_revision is not None else None
+        _refuse_an_unborn_current_branch(reader, config.branch)
     # Between two commits no clock enters; a date point ends the window today, as summary does.
     cutoff = (
         _today()
@@ -980,6 +983,19 @@ def _note_cut_csv(
 
 #: Said when a shallow clone is read, since the history it does not hold is not counted.
 _SHALLOW_NOTE = "This is a shallow clone, so only the history it holds is analysed."
+
+
+def _refuse_an_unborn_current_branch(reader: GitReader, branch: str | None) -> None:
+    """Raise when no branch is named and the current one has no commits.
+
+    That is why nothing is counted, whatever the start point, so the reason names
+    a branch or tag that has commits.
+
+    Raises:
+        EmptyRepositoryError: If `branch` is None and HEAD has no commit.
+    """
+    if branch is None and reader.resolve_head_sha() is None:
+        raise EmptyRepositoryError(reader.no_commits_reason())
 
 
 def _read_noting_shallow(
