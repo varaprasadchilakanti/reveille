@@ -1885,7 +1885,7 @@ def _build_hotspot_chart(files: list[FileStats]) -> str:
     if not ranked:
         return "null"
 
-    paths = [_sanitise_chart_label(f.path) for f in reversed(ranked)]
+    paths = [_path_chart_label(f.path) for f in reversed(ranked)]
     churn = [f.lines_changed for f in reversed(ranked)]
     commits = [f.commits for f in reversed(ranked)]
 
@@ -1963,8 +1963,8 @@ def _build_extension_chart(files: list[FileStats]) -> str:
     if not breakdown:
         return "null"
 
-    # An extension is untrusted text (see `_sanitise_chart_label`).
-    labels = [_sanitise_chart_label(label) for label, _ in breakdown]
+    # An extension is untrusted text from a path (see `_path_chart_label`).
+    labels = [_path_chart_label(label) for label, _ in breakdown]
     values = [value for _, value in breakdown]
 
     fig = go.Figure(
@@ -2170,6 +2170,23 @@ def _sanitise_chart_label(value: str) -> str:
     """
     value = value.replace("\x00", "").translate({**_DIRECTION_CONTROLS, **_INVISIBLE}).strip()
     return value.translate(_PLOTLY_TEXT)
+
+
+def _path_chart_label(path: str) -> str:
+    r"""Return a path as a chart label that shows it as it is.
+
+    Plotly merges equal labels, so two paths must never share one. A backslash
+    is doubled, then a tab, CR or line feed is written `\t`, `\r` or `\n`, and
+    other controls and direction or invisible characters as escapes. A path with
+    a space at either end, which a browser hides, or that starts with `'` is
+    wrapped in single quotes. Markup is written as text (`_sanitise_chart_label`).
+    """
+    shown = path.replace("\\", "\\\\")
+    shown = shown.replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+    shown = shown.translate(_UNSHOWABLE)
+    if shown != shown.strip() or shown.startswith("'"):
+        shown = f"'{shown}'"
+    return shown.translate(_PLOTLY_TEXT)
 
 
 def _aggregate_pie_data(
