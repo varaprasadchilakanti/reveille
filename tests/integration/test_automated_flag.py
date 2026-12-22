@@ -61,7 +61,7 @@ def test_json_rows_say_which_is_automated(repo: Path, flags: tuple[str, ...]) ->
 
     flagged = {c["name"]: c["automated"] for c in document["contributors"]}
     assert flagged == {"Ana": False, "dependabot[bot]": True}
-    assert document["schema_version"] == "1.3"
+    assert document["schema_version"] == "1.4"
     assert document["derived"]["automated_accounts"] == sum(flagged.values())
 
 

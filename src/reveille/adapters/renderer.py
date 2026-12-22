@@ -362,6 +362,7 @@ class Renderer:
                 "commits_dated_after_window": data.provenance.commits_dated_after_window,
                 "commits_unreadable": data.provenance.commits_unreadable,
                 "merge_commits_excluded": data.provenance.merge_commits_excluded,
+                "commits_excluded_by_id": data.provenance.commits_excluded_by_id,
                 "shallow_clone": data.provenance.shallow_clone,
                 "replace_refs_not_followed": data.provenance.replace_refs_not_followed,
                 "graft_file_not_followed": data.provenance.graft_file_not_followed,
@@ -385,6 +386,7 @@ class Renderer:
                     ),
                     "exclude_authors_count": data.provenance.exclude_authors_count,
                     "exclude_paths": list(data.provenance.exclude_paths),
+                    "exclude_commits": list(data.provenance.exclude_commits),
                     "min_commits": data.provenance.min_commits,
                 },
                 "ranking": {
@@ -519,6 +521,8 @@ class Renderer:
                 "replace_refs_not_followed": data.provenance.replace_refs_not_followed,
                 "graft_file_not_followed": data.provenance.graft_file_not_followed,
                 "exclude_paths": list(data.provenance.exclude_paths),
+                "exclude_commits": list(data.provenance.exclude_commits),
+                "commits_excluded_by_id": data.provenance.commits_excluded_by_id,
             },
             "totals": {
                 "commits": data.metadata.total_commits,
@@ -580,6 +584,8 @@ class Renderer:
             )
         if repo["exclude_paths"]:
             lines.append(f"Not counted, by request: {', '.join(repo['exclude_paths'])}.")
+        if repo["exclude_commits"]:
+            lines.append(_commits_excluded_by_id(repo))
         lines.append(document["notice"])
         return _joined(lines)
 
@@ -1306,6 +1312,18 @@ def _brief_from(tag: str) -> str:
 def _counted(n: int, singular: str) -> str:
     """Return "1 thing" or "N things"."""
     return f"{n:,} {singular}" if n == 1 else f"{n:,} {singular}s"
+
+
+def _commits_excluded_by_id(repo: dict[str, Any]) -> str:
+    """Say how many listed commits were left out, out of how many were listed."""
+    listed = len(repo["exclude_commits"])
+    left_out = repo["commits_excluded_by_id"]
+    return (
+        f"Not counted, by request: {_counted(left_out, 'commit')} of "
+        f"{_counted(listed, 'listed commit ID')} (the others were outside the window or left out by another filter)."
+        if left_out != listed
+        else f"Not counted, by request: {_counted(left_out, 'listed commit')}."
+    )
 
 
 def _people(data: ReportData) -> list[ContributorStats]:
@@ -2518,6 +2536,7 @@ def _summary_markdown(document: dict[str, Any]) -> str:
             if repo["exclude_paths"]
             else []
         ),
+        *([f"- {_commits_excluded_by_id(repo)}"] if repo["exclude_commits"] else []),
         "",
         f"> {document['notice']}",
     ]

@@ -796,6 +796,7 @@ def build_report_data(
         until=config.until,
         exclude_authors=config.exclude_authors,
         exclude_paths=config.exclude_paths,
+        exclude_commits=config.exclude_commits,
         dated_until=cutoff,
         # Collected only when enabled: the section names people (ADR 0013).
         area_depth=config.area_depth if config.area_authors_enabled else None,
@@ -916,6 +917,7 @@ def build_report_data(
         commits_dated_after_window=after_window,
         commits_unreadable=reader.commits_unreadable,
         merge_commits_excluded=reader.merges_excluded,
+        commits_excluded_by_id=reader.commits_excluded_by_id,
         shallow_clone=shallow,
         replace_refs_not_followed=replace_refs,
         graft_file_not_followed=graft_file,
@@ -1054,6 +1056,7 @@ def _build_provenance(
         requested_until=config.until,
         exclude_authors_count=len(config.exclude_authors),
         exclude_paths=tuple(config.exclude_paths),
+        exclude_commits=tuple(config.exclude_commits),
         min_commits=config.min_commits,
         ranking_enabled=config.ranking_enabled,
         # Reporting weights that were never applied would be a false statement.

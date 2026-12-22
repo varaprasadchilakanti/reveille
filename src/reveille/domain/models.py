@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 # Structured-output contract version, independent of the release (ADR 0008).
 # Major on any removal or rename; minor on a purely additive field.
-SCHEMA_VERSION = "1.3"
+SCHEMA_VERSION = "1.4"
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +153,9 @@ class AnalysisProvenance:
     limit: int | None = None
     # Paths left out of every figure, as given; paths name no one.
     exclude_paths: tuple[str, ...] = ()
+    # Commit IDs left out of every figure, as given, and how many of them the read met.
+    exclude_commits: tuple[str, ...] = ()
+    commits_excluded_by_id: int = 0
     # Addresses replaced by per-report tokens (`--hide-emails`).
     emails_hidden: bool = False
 

@@ -13,6 +13,18 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ## [Unreleased]
 
+### Added
+
+- `--exclude-commit <id>` and `--exclude-commits-file <file>` leave commits out of every figure,
+  such as a reformat whose changed lines would otherwise count as churn. The file is read in the
+  format of Git's `blame.ignoreRevsFile`, so a `.git-blame-ignore-revs` listing commit IDs works
+  as it is. IDs must be full; anything else exits 2. `generate` and `summary` accept both, and
+  `reveille.toml` takes `[filters] exclude_commits`. The summary and the report header say how
+  many listed commits were left out.
+- `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
+  in `generate`, and `repository.exclude_commits` and `repository.commits_excluded_by_id` in
+  `summary`. Every 1.3 field is unchanged.
+
 ---
 
 ## [0.11.0] — 2026-12-11 — Git Text Read as Git Reads It, Windows, and Security Fixes

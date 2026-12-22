@@ -107,6 +107,13 @@ DEFAULT_CONFIG_TEMPLATE: str = """\
 #     "docs/generated",
 # ]
 
+# Leave commits out of every figure, by full 40-character ID, such as a
+# reformatting commit. On the command line, --exclude-commits-file reads the
+# IDs from a file such as .git-blame-ignore-revs.
+# exclude_commits = [
+#     "0123456789abcdef0123456789abcdef01234567",
+# ]
+
 
 # ------------------------------------------------------------------------------
 # [ranking] -- Contributor ranking engine

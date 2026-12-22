@@ -261,6 +261,7 @@ author, but lists local paths (which can contain your login name) and branch nam
 
 ```bash
 reveille generate --branch release/2.0 --exclude-author "dependabot[bot]"
+reveille generate --exclude-commits-file .git-blame-ignore-revs
 reveille generate --format json --output - | jq .derived
 reveille brief --from v0.9.0
 reveille who-changed src/parser/lexer.c --since 2026-01-01
