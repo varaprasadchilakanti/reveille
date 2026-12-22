@@ -91,6 +91,7 @@ options. `reveille help [<command>]` prints the same text as `--help`.
 | `--branch`, `-b` | the checked-out branch | Commits reachable from this branch, which is not necessarily the default branch. A name that is a branch is read as that branch (`refs/heads/<name>`), even when a tag has the same name, and stderr says so; give `refs/tags/<name>` for the tag. Any other name, such as a tag or a commit, is read as Git reads it; it must name one commit, so a range or an exclusion such as `^main` is refused (exit 2). |
 | `--exclude-author` | none | Removes a person. Repeatable. See [below](#--exclude-author). |
 | `--exclude-path` | none | Leaves a path out of every figure. Repeatable. See [below](#--exclude-path). |
+| `--exclude-commit`, `--exclude-commits-file` | none | Leaves commits out of every figure, by full ID. See [below](#--exclude-commit). |
 | `--hide-emails` | off | Replaces email addresses with per-report tokens. See [below](#--hide-emails). |
 | `--min-commits` | `1` | Lists only contributors with at least this many commits. See [below](#--min-commits). |
 | `--title` | repository name | The report's title. |
@@ -193,6 +194,33 @@ ever changed is reported on stderr (usually a typo). The report header, the summ
 
 ```bash
 reveille generate --exclude-path vendor --exclude-path docs/generated
+```
+
+### `--exclude-commit`
+
+Leaves a commit out of every figure: its count, author, co-authors, lines, hotspots, file types and
+areas. Use it for commits that change many lines without changing what the code does, such as a
+reformat or a mass rename. Give the full 40-character commit ID; `git rev-parse <revision>` prints
+it, and a shorter ID or a revision name is refused (exit 2). Repeatable.
+
+`--exclude-commits-file <file>` reads the IDs from a file in the format of Git's
+`blame.ignoreRevsFile`: one full ID per line, text after `#` is a comment, and blank lines are
+skipped. The path is relative to the directory you run from, not to `--repo`. A
+`.git-blame-ignore-revs` that lists commit IDs can be given as it is; Git also accepts a tag's ID
+there, which Reveille matches to no commit. A line holding anything else is refused (exit 2), with
+its line number.
+
+An ID not among the commits counted (outside the window, on another branch, or already left out
+by `--exclude-author` or `--exclude-path`) is not an error. The summary and the report header say
+how many of the listed commits were left out. `generate` JSON records the IDs in
+`provenance.filters.exclude_commits` and the number left out in `provenance.commits_excluded_by_id`;
+`summary` JSON has them as `repository.exclude_commits` and `repository.commits_excluded_by_id`.
+`generate` and `summary` accept both options. In `reveille.toml`, which only `generate` reads, the
+IDs are `[filters] exclude_commits`; the options given on the command line replace that list.
+
+```bash
+reveille generate --exclude-commits-file .git-blame-ignore-revs
+reveille summary --exclude-commit "$(git rev-list --no-merges -1 HEAD)"
 ```
 
 ### `--hide-emails`
@@ -302,7 +330,8 @@ The repository in a few lines, naming no contributor: window, commit and people 
 longest quiet run, the written findings and a notice that the figures need checking.
 `--format json` adds commit concentration and days since the last commit. It reads no line counts
 and no `reveille.toml`. Options: `--repo`, `--since`, `--until`, `--branch`, `--exclude-author`,
-`--exclude-path`, `--deterministic`, `--verbose` and `--format text|json|markdown` (default `text`).
+`--exclude-path`, `--exclude-commit`, `--exclude-commits-file`, `--deterministic`, `--verbose` and
+`--format text|json|markdown` (default `text`).
 
 ```bash
 reveille summary --format json
@@ -583,7 +612,7 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
 
 ```json
 {
-  "schema_version": "1.3",
+  "schema_version": "1.4",
   "metadata": { "name": "...", "analysed_branch": "main", "...": "..." },
   "provenance": {
     "reveille_version": "0.11.0",
@@ -599,6 +628,7 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
       "requested_until": null,
       "exclude_authors_count": 0,
       "exclude_paths": [],
+      "exclude_commits": [],
       "min_commits": 1
     },
     "ranking": { "enabled": false, "weights": null }
@@ -722,6 +752,7 @@ exclude_authors = [                        # repeated --exclude-author
     "github-actions[bot]",
 ]
 exclude_paths = ["vendor"]                 # repeated --exclude-path
+exclude_commits = []                       # repeated --exclude-commit (full IDs)
 
 [ranking]
 enabled = false                            # --ranking; read "The Ranking Algorithm" first

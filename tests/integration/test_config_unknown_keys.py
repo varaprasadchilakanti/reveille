@@ -73,7 +73,7 @@ def test_the_file_init_writes_names_nothing_unknown(tmp_path: Path) -> None:
         elif setting := re.match(r"#? ?([a-z_]+) = ", line):
             offered.add(f"{section}.{setting.group(1)}")
 
-    assert len(offered) == 16, sorted(offered)  # positive control: the parse found them
+    assert len(offered) == 17, sorted(offered)  # positive control: the parse found them
     assert offered <= {f"{s}.{k}" for s, known in _KNOWN_KEYS.items() for k in known}
     assert read_config_file(written)[1] == []
 

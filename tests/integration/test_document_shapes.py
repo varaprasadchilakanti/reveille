@@ -53,12 +53,13 @@ _LEFT_EMPTY = {
     "generate": {
         "areas[].listed_automated_accounts",  # filled in one area, empty in the other
         "provenance.filters.exclude_paths",  # strings
+        "provenance.filters.exclude_commits",  # strings
         "provenance.filters.requested_branch",  # a string
         "provenance.filters.requested_since",  # a date string
         "provenance.filters.requested_until",  # a date string
         "provenance.limit",  # a number
     },
-    "summary": {"repository.exclude_paths"},  # strings
+    "summary": {"repository.exclude_paths", "repository.exclude_commits"},  # strings
     "brief": {"active_again.list"},  # area names
     "state": {
         "conflicted.list",  # paths

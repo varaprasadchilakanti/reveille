@@ -32,7 +32,7 @@ import time
 import unicodedata
 import weakref
 from collections import defaultdict, deque
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -852,6 +852,8 @@ class GitReader:
         #: The `--exclude-author` values, as given, that matched something.
         self.matched_exclusions: tuple[str, ...] = ()
         self.unmatched_path_exclusions: tuple[str, ...] = ()
+        #: Commits the last `read_commits` left out because their ID was listed.
+        self.commits_excluded_by_id: int = 0
         _refuse_git_files_that_block(repo_path, search_up=False)
         try:
             self._repo = _TimedRepo(str(repo_path), search_parent_directories=False)
@@ -1057,6 +1059,7 @@ class GitReader:
         exclude_paths: Sequence[str] = (),
         report_unmatched: bool = True,
         co_authors: bool = True,
+        exclude_commits: Collection[str] = (),
     ) -> list[Commit]:
         """Read all non-merge commits in the analysis window.
 
@@ -1082,6 +1085,8 @@ class GitReader:
                 (False for a caller that reports across repositories once).
             co_authors: Read `Co-authored-by` trailers; False credits nobody and
                 saves a second `git log`.
+            exclude_commits: Full commit IDs, in lower case, left out of every
+                figure; the number left out goes in `commits_excluded_by_id`.
 
         Returns:
             Commits sorted most recent first.
@@ -1094,6 +1099,8 @@ class GitReader:
         self.unmatched_exclusions = ()
         self.matched_exclusions = ()
         self.unmatched_path_exclusions = ()
+        self.commits_excluded_by_id = 0
+        excluded_ids = frozenset(exclude_commits)
 
         rev = self._walked_revision(branch)
         counts_lines = line_counts and not name_status
@@ -1161,7 +1168,7 @@ class GitReader:
         file_totals: dict[str, list[int]] = {}
         area_totals: dict[str, _AreaTotal] = {}
         added_paths: set[str] = set()
-        dated_after = 0
+        dated_after = excluded_by_id = 0
         whole = self._files_read_whole(records, trusted, listed_args) if counts_lines else {}
         # Not freed one by one: at 100,000 commits that lowers the JSON peak but
         # raises the heap left after the HTML render.
@@ -1173,13 +1180,10 @@ class GitReader:
             )
             if commit is None:
                 continue
-            # Git bounds dates only through 2099, so the window is applied here
-            # too; before 2100 this drops nothing Git kept.
-            day = commit.timestamp.date()
-            if (until is not None and day > until) or (since is not None and day < since):
-                continue
-            if dated_until is not None and commit.timestamp.date() > dated_until:
-                dated_after += 1
+            skipped = _skip_reason(commit, since, until, dated_until, excluded_ids)
+            dated_after += skipped == "dated after"
+            excluded_by_id += skipped == "listed"
+            if skipped is not None:
                 continue
             commits.append(commit)
             # Only surviving commits: an excluded author's churn must not reappear.
@@ -1194,6 +1198,7 @@ class GitReader:
             for path, (n, a, d) in file_totals.items()
         )
         self.commits_dated_after = dated_after
+        self.commits_excluded_by_id = excluded_by_id
         self.files_added = len(added_paths)
         self.commits_unreadable = _unreadable(trusted.keys(), authentic_shas, undatable)
         # Freed before co-authors are credited.
@@ -1240,6 +1245,7 @@ class GitReader:
                 "widening the date range": since is not None or until is not None,
                 "removing an --exclude-author value": bool(exclude_authors),
                 "removing an --exclude-path value": bool(exclude_paths),
+                "removing an --exclude-commit value": excluded_by_id > 0,
             }
             raise _nothing_counted(
                 self.commits_unreadable,
@@ -3260,6 +3266,41 @@ class _LogStream:
             if pipe is not None:
                 with contextlib.suppress(OSError):
                     pipe.close()
+
+
+def _skip_reason(
+    commit: Commit,
+    since: datetime.date | None,
+    until: datetime.date | None,
+    dated_until: datetime.date | None,
+    excluded_ids: AbstractSet[str],
+) -> str | None:
+    """Say why a read commit is left out of every figure, or None to count it.
+
+    A listed commit is "listed" even when dated after `dated_until`: `--until`
+    would not bring it back, so the dated-after advice must not count it.
+
+    Args:
+        commit: The commit read.
+        since: Earliest day asked for, or None.
+        until: Latest day asked for, or None.
+        dated_until: End of a default window, or None.
+        excluded_ids: Commit IDs asked to be left out.
+
+    Returns:
+        "window" outside `since`..`until`, "listed" for an excluded commit ID,
+        "dated after" past `dated_until`, else None.
+    """
+    # Git bounds dates only through 2099, so the window is applied here too;
+    # before 2100 this drops nothing Git kept.
+    day = commit.timestamp.date()
+    if (until is not None and day > until) or (since is not None and day < since):
+        return "window"
+    if commit.sha in excluded_ids:
+        return "listed"
+    if dated_until is not None and day > dated_until:
+        return "dated after"
+    return None
 
 
 def _newest_first(commits: list[Commit], log_order: list[str]) -> list[Commit]:

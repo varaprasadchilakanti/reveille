@@ -38,6 +38,7 @@ from reveille.config import (
     ReportConfigKwargs,
     output_path,
     parse_day,
+    read_commit_list,
 )
 from reveille.domain.models import ProgressEvent
 from reveille.domain.repositories import MAX_SEARCH_DEPTH
@@ -218,6 +219,38 @@ _EXCLUDE_PATH_HELP = (
     "changed only excluded paths is not counted."
 )
 
+_ExcludeCommitOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--exclude-commit",
+        help=("Leave out a commit by its full 40-character ID, such as a reformat. Repeatable."),
+    ),
+]
+_ExcludeCommitsFileOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--exclude-commits-file",
+        help=("Leave out the commits a file lists, in the format of .git-blame-ignore-revs."),
+    ),
+]
+
+
+def _excluded_commits(ids: list[str] | None, listed_in: Path | None) -> list[str]:
+    """Join `--exclude-commit` values and the IDs in `--exclude-commits-file`.
+
+    Raises:
+        typer.Exit: CANNOT_RUN if the file cannot be read or holds anything but IDs.
+    """
+    commits = list(ids or [])
+    if listed_in is not None:
+        try:
+            commits += read_commit_list(listed_in)
+        except ConfigurationError as exc:
+            _err(f"Error: --exclude-commits-file: {exc}")
+            raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
+    return commits
+
+
 # Command-line spelling of the configuration fields a user can get wrong.
 _OPTION_NAMES = {
     "since": "--since",
@@ -230,6 +263,7 @@ _OPTION_NAMES = {
     "repo_path": "--repo",
     "exclude_authors": "--exclude-author",
     "exclude_paths": "--exclude-path",
+    "exclude_commits": "--exclude-commit",
     "area_depth": "--area-depth",
     "limit": "--limit",
 }
@@ -548,6 +582,7 @@ _TOML_KEYS: dict[str, str] = {
     "min_commits": "filters.min_commits",
     "exclude_authors": "filters.exclude_authors",
     "exclude_paths": "filters.exclude_paths",
+    "exclude_commits": "filters.exclude_commits",
     "ranking_enabled": "ranking.enabled",
     "ranking_weights": "ranking.weights",
     "area_authors_enabled": "areas.enabled",
@@ -1041,6 +1076,7 @@ def _merge_cli_flags(
     limit: int | None = None,
     exclude_path: list[str] | None = None,
     hide_emails: bool = False,
+    exclude_commits: list[str] | None = None,
 ) -> ReportConfigKwargs:
     """Merge CLI flag values over the configuration file's, `config_kwargs`.
 
@@ -1069,6 +1105,7 @@ def _merge_cli_flags(
     if exclude_author:
         merged["exclude_authors"] = exclude_author
     merged.update({"exclude_paths": exclude_path} if exclude_path else {})
+    merged.update({"exclude_commits": exclude_commits} if exclude_commits else {})
     merged.update({"hide_emails": True} if hide_emails else {})
     if min_commits is not None:
         merged["min_commits"] = min_commits
@@ -1174,6 +1211,8 @@ def generate(
             help=_EXCLUDE_PATH_HELP,
         ),
     ] = None,
+    exclude_commit: _ExcludeCommitOption = None,
+    exclude_commits_file: _ExcludeCommitsFileOption = None,
     min_commits: Annotated[
         int | None,
         typer.Option(
@@ -1332,6 +1371,7 @@ def generate(
         limit,
         exclude_path,
         hide_emails,
+        _excluded_commits(exclude_commit, exclude_commits_file),
     )
 
     # Validate the effective path, which a reveille.toml may have supplied. Only an
@@ -1395,6 +1435,7 @@ def _query_config(
     exclude_author: list[str] | None,
     deterministic: bool,
     exclude_path: list[str] | None = None,
+    exclude_commits: list[str] | None = None,
 ) -> ReportConfig:
     """Build the configuration for `summary`, `brief` and `who-changed` from options alone.
 
@@ -1414,6 +1455,8 @@ def _query_config(
         kwargs["exclude_authors"] = exclude_author
     if exclude_path:
         kwargs["exclude_paths"] = exclude_path
+    if exclude_commits:
+        kwargs["exclude_commits"] = exclude_commits
     try:
         return ReportConfig(**kwargs)
     except ValueError as exc:
@@ -1516,6 +1559,8 @@ def summary(
     branch: _BranchOption = None,
     exclude_author: _ExcludeOption = None,
     exclude_path: _ExcludePathOption = None,
+    exclude_commit: _ExcludeCommitOption = None,
+    exclude_commits_file: _ExcludeCommitsFileOption = None,
     deterministic: _DeterministicOption = False,
     output_format: _ShareFormatOption = "text",
     verbose: _VerboseOption = False,
@@ -1528,7 +1573,10 @@ def summary(
     _check_query_format(output_format, ("text", "json", "markdown"))
     from reveille.services.report import summary_text
 
-    config = _query_config(repo, since, until, branch, exclude_author, deterministic, exclude_path)
+    commits = _excluded_commits(exclude_commit, exclude_commits_file)
+    config = _query_config(
+        repo, since, until, branch, exclude_author, deterministic, exclude_path, commits
+    )
     _run_query(lambda notice: summary_text(config, output_format, on_notice=notice))
 
 

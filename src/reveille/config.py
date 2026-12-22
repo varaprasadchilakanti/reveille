@@ -26,6 +26,9 @@ from reveille.nofollow import open_not_following
 
 OutputFormat = Literal["html", "json", "csv"]
 
+# A full SHA-1 commit ID; SHA-256 repositories are refused before any read.
+_FULL_COMMIT_ID = re.compile(r"[0-9a-f]{40}")
+
 
 class RankingWeights(BaseModel):
     """Weights for the ranking composite score; they must sum to 1.0.
@@ -75,6 +78,8 @@ class ReportConfig(BaseModel):
     exclude_authors: list[str] = Field(default_factory=list)
     # Repository-relative paths left out of every figure, matched literally.
     exclude_paths: list[str] = Field(default_factory=list)
+    # Full commit IDs left out of every figure, such as reformatting commits.
+    exclude_commits: list[str] = Field(default_factory=list)
     min_commits: int = Field(default=1, ge=1)
     # Off by default because it scores named individuals (ADR 0010). Opt in with
     # --ranking or `[ranking] enabled = true`.
@@ -126,6 +131,32 @@ class ReportConfig(BaseModel):
             normalised.append(path)
         return normalised
 
+    @field_validator("exclude_commits")
+    @classmethod
+    def exclude_commits_must_be_full_ids(cls, commits: list[str]) -> list[str]:
+        """Refuse an ID that is not a full commit ID; return them normalised.
+
+        Args:
+            commits: The IDs as given.
+
+        Returns:
+            The IDs in lower case, without surrounding spaces or repeats.
+
+        Raises:
+            ValueError: If an ID is not a full 40-character hexadecimal commit ID.
+        """
+        normalised: list[str] = []
+        for raw in commits:
+            commit = raw.strip().lower()
+            if not _FULL_COMMIT_ID.fullmatch(commit):
+                raise ValueError(
+                    f"an excluded commit must be a full 40-character commit ID, not {raw!r}; "
+                    "`git rev-parse <revision>` prints it."
+                )
+            if commit not in normalised:
+                normalised.append(commit)
+        return normalised
+
     @model_validator(mode="after")
     def since_must_precede_until(self) -> ReportConfig:
         """Validate that since is not after until.
@@ -156,6 +187,7 @@ class ReportConfigKwargs(TypedDict, total=False):
     until: datetime.date
     exclude_authors: list[str]
     exclude_paths: list[str]
+    exclude_commits: list[str]
     min_commits: int
     ranking_enabled: bool
     ranking_weights: RankingWeights
@@ -240,7 +272,7 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
         {"title", "output", "branch", "since", "until", "format"}
         | {"deterministic", "hide_emails", "limit"}
     ),
-    "filters": frozenset({"min_commits", "exclude_authors", "exclude_paths"}),
+    "filters": frozenset({"min_commits", "exclude_authors", "exclude_paths", "exclude_commits"}),
     "ranking": frozenset({"enabled", "weights"}),
     "ranking.weights": frozenset({"commits", "lines", "consistency", "recency"}),
     "areas": frozenset({"enabled", "depth"}),
@@ -511,7 +543,48 @@ def _parse_filters_section(filters: dict[str, Any]) -> dict[str, Any]:
                 f"[filters] exclude_paths must be a list of strings, not {paths!r}."
             )
         kwargs["exclude_paths"] = list(paths)
+    if "exclude_commits" in filters:
+        commits = filters["exclude_commits"]
+        if not isinstance(commits, list) or not all(isinstance(c, str) for c in commits):
+            raise ConfigurationError(
+                f"[filters] exclude_commits must be a list of strings, not {commits!r}."
+            )
+        kwargs["exclude_commits"] = list(commits)
     return kwargs
+
+
+def read_commit_list(path: Path) -> list[str]:
+    """Read commit IDs from a file in the format of Git's `blame.ignoreRevsFile`.
+
+    One full commit ID per line; text from a `#` to the end of a line is a comment,
+    and blank lines are skipped, as Git reads the file.
+
+    Args:
+        path: The file, such as `.git-blame-ignore-revs`.
+
+    Returns:
+        The IDs, in file order.
+
+    Raises:
+        ConfigurationError: If the file cannot be read, or a line holds anything but
+            one full commit ID.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConfigurationError(f"cannot read the commit list {str(path)!r}: {exc}") from exc
+    commits: list[str] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        value = line.split("#", 1)[0].strip()
+        if not value:
+            continue
+        if not _FULL_COMMIT_ID.fullmatch(value.lower()):
+            raise ConfigurationError(
+                f"{str(path)!r} line {number}: expected one full 40-character commit ID, "
+                f"not {value!r}."
+            )
+        commits.append(value)
+    return commits
 
 
 def _parse_areas_section(areas: dict[str, Any]) -> dict[str, Any]:

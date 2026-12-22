@@ -1811,6 +1811,14 @@
                     not counted.
                 </span>
                 {% endif %}
+                {% if data.provenance.exclude_commits %}
+                <span class="filter-note">
+                    <strong>Commits not counted, by ID:</strong>
+                    {{ data.provenance.commits_excluded_by_id }} of
+                    {{ data.provenance.exclude_commits | length }} listed, as requested;
+                    those are in no figure.
+                </span>
+                {% endif %}
                 {% if data.provenance.shallow_clone %}
                 <span class="filter-note">
                     <strong>Shallow clone:</strong>
