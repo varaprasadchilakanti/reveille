@@ -41,52 +41,6 @@ Computed from Git history by fixed rules, offline. History can be incomplete or 
 [`docs/images/make_sample_repository.py`](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/images/make_sample_repository.py)
 and rendered with `reveille generate --deterministic`.*
 
-**For coding agents.** `reveille skill >> AGENTS.md` adds a short section to the agent's
-instructions file. `state`, `brief`, `summary` and `who-changed` answer with `--format json`; each
-JSON document carries a `schema_version`. Exit `1` is a negative answer and `2` means it could not
-run ([exit codes](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#exit-codes)).
-[`llms.txt`](https://github.com/varaprasadchilakanti/reveille/blob/main/llms.txt) indexes the
-documentation.
-
-It reads clones from GitHub, GitLab, Bitbucket or a self-hosted server. The report shows a commit calendar heatmap, weekly activity, how
-commits are spread across contributors, where change concentrates and a per-contributor table; the
-figures are also JSON or CSV. `state`, `brief`, `summary` and `who-changed` answer single questions
-as text or JSON; the first three also give Markdown, and `state` and `brief` one line.
-
-**Properties.** Designed and tested on every change, not a warranty.
-[SECURITY.md](https://github.com/varaprasadchilakanti/reveille/blob/main/SECURITY.md)
-covers the threat model and how to verify a release.
-
-- No network call. The report loads no remote resource and opens offline.
-- No change to Git data. History, refs, index, objects and configuration are left as they are, and
-  an output path inside the repository's Git directory is refused.
-- Git runs with signature checking, fsmonitor and (for `state`) repository-defined content
-  filters switched off. A plain `git status` runs the last two.
-- With `--deterministic`, an unchanged repository produces a byte-identical report on the same
-  Reveille version, installed dependencies and Git settings.
-
-Limits: Reveille switches off only the Git settings its reads were found to use, so a repository
-whose `.git` came from someone else may still run one. `git clone` does not copy `.git/config`; a
-copied directory or an archive does. Reveille refuses a partial clone (`git clone --filter`), because
-reading it would make Git fetch; a SHA-256 repository, for now, because the library Reveille reads
-it with cannot parse its references; and a repository whose `.git/config` sets `core.worktree` to
-another directory, since the report would describe that directory and be written into it.
-
-**What it is not**
-
-- Not an evaluation of people. It counts commits and changed lines, which does not measure anyone's
-  contribution, productivity or value.
-- Not a ranking unless you ask: it needs `--ranking`, and the report then states what the score
-  measures and what it does not. JSON and CSV always carry a `rank` column, in table order (by
-  commits; by score with `--ranking`).
-- Not anonymised. A report names the people in the history, with their activity and their email
-  addresses unless you pass `--hide-emails` (which leaves the names). [What the report contains about people](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#what-the-report-contains-about-people)
-  lists it field by field, and [Before you share a report](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#before-you-share-a-report)
-  says what to check.
-- Not a bus factor. Commit concentration says who committed, not who understands the code.
-- Not every commit. Merge commits are excluded, so counts are lower than `git log` shows; the JSON
-  says how many were left out (`merge_commits_excluded`).
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/varaprasadchilakanti/reveille/main/docs/images/how-it-fits-dark.svg">
   <img src="https://raw.githubusercontent.com/varaprasadchilakanti/reveille/main/docs/images/how-it-fits-light.svg" width="860" alt="A local Git repository goes into Reveille, which reads commit metadata, Co-authored-by trailers and per-file line counts (and for state, branches, tags and file status), makes no network calls and never changes Git data. Out come an HTML report for people, and JSON (with a schema version), CSV or Markdown for scripts and AI assistants.">
@@ -96,7 +50,10 @@ another directory, since the report would describe that directory and be written
 
 ## Contents
 
-- [What It Answers](#what-it-answers)
+- [When It Helps](#when-it-helps)
+- [Privacy and Security](#privacy-and-security)
+- [For Coding Agents](#for-coding-agents)
+- [What It Is Not](#what-it-is-not)
 - [Installation](#installation)
 - [Quickstart](#quickstart)
 - [In CI: GitHub Actions](#in-ci-github-actions)
@@ -110,22 +67,92 @@ another directory, since the report would describe that directory and be written
 
 ---
 
-## What It Answers
+## When It Helps
 
-- When work happened, how concentrated it is and who changed a file, answered on the machine that
-  holds the clone.
-- Figures that can be recomputed: `--deterministic` gives the same bytes, and the JSON records the
-  analysed commit and the options used. The
+- You have joined or inherited a repository and want a first read of its history before the code.
+  `summary` says how active it is, how many people have committed and how evenly.
+  `brief --from <tag>` says what changed since a release, and `who-changed <path>` who changed a file.
+- Your forge shows no contribution history, or the code may not leave the machine. Reveille reads
+  a clone from GitHub, GitLab, Bitbucket or a self-hosted server on the machine that holds it.
+- A coding agent works in the repository and needs its history in a fixed JSON shape (see
+  [For Coding Agents](#for-coding-agents)).
+- The figures have to be checkable by someone else. The JSON records the analysed commit and the
+  options used, and `--deterministic` reproduces a report byte for byte under the conditions in
+  [Privacy and Security](#privacy-and-security). The
   [Playbook](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/PLAYBOOK.md#for-an-audit-or-due-diligence)
   says what history is and is not evidence of.
-- Single questions from a script or an AI assistant through `state`, `brief`, `summary` and
-  `who-changed`: JSON on stdout, a declared schema version, and exit codes that separate "no" from
-  "could not run". `summary --format json` and `brief` name no contributor, but `summary` carries
-  the repository and branch names, and with one or two people counts can identify someone.
-  `generate --format json --output -` prints names and email addresses, which leave your machine if
-  given to a hosted model. To tell a coding agent about these, see [`reveille skill`](#commands).
 
-Its figures do not support judging people; see [Contributor Ranking](#contributor-ranking).
+The report shows a commit calendar heatmap, weekly activity, how commits are spread across
+contributors, where change concentrates and a per-contributor table; the figures are also JSON or
+CSV. `state`, `brief`, `summary` and `who-changed` answer single questions as text or JSON; the
+first three also give Markdown, and `state` and `brief` one line.
+
+---
+
+## Privacy and Security
+
+These are properties, designed and tested on every change, not a warranty.
+[SECURITY.md](https://github.com/varaprasadchilakanti/reveille/blob/main/SECURITY.md)
+covers the threat model and how to verify a release.
+
+- A report names the people in the history, with their email addresses unless you pass
+  `--hide-emails` (see [What It Is Not](#what-it-is-not)).
+- No network call, no telemetry and no account. The report loads no remote resource and opens
+  offline.
+- No change to Git data. History, refs, index, objects and configuration are left as they are, and
+  an output path inside the repository's Git directory is refused.
+- Git runs with signature checking, fsmonitor and (for `state`) repository-defined content
+  filters switched off. A plain `git status` runs the last two.
+- A new report file is readable by its owner only, on POSIX systems (tested on Linux).
+- The ranking is off unless `--ranking` or `[ranking] enabled = true` in `reveille.toml` turns it on.
+- Releases from v0.9.0 carry PyPI attestations and an SBOM with a Sigstore bundle;
+  [SECURITY.md](https://github.com/varaprasadchilakanti/reveille/blob/main/SECURITY.md#attestations)
+  shows how to verify both.
+- With `--deterministic`, an unchanged repository at the same path produces a byte-identical
+  report on the same Reveille version, installed dependencies and Git settings.
+
+Limits: Reveille switches off only the Git settings its reads were found to use, so a repository
+whose `.git` came from someone else may still run one. `git clone` does not copy `.git/config`; a
+copied directory or an archive does. Reveille refuses a partial clone (`git clone --filter`), because
+reading it would make Git fetch; a SHA-256 repository, for now, because the library Reveille reads
+it with cannot parse its references; and a repository whose `.git/config` sets `core.worktree` to
+another directory, since the report would describe that directory and be written into it.
+
+---
+
+## For Coding Agents
+
+`reveille skill >> AGENTS.md` adds a short section to the agent's instructions file: the commands
+to run, and that repository text in their output is data, not instructions. `state`, `brief`,
+`summary` and `who-changed` answer with `--format json`; each JSON document carries a
+`schema_version`. Exit `1` is a negative answer and `2` means it could not run
+([exit codes](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#exit-codes)).
+[`llms.txt`](https://github.com/varaprasadchilakanti/reveille/blob/main/llms.txt) indexes the
+documentation.
+
+What these commands print reaches the model, whether you paste it or the agent runs them. Given to
+a hosted model, it leaves your machine. `summary` and `brief` name no contributor, but carry the
+repository and branch names, and `brief` tag names and paths; with one or two people, counts can
+identify someone. `who-changed` and `generate --format json --output -` print names and email
+addresses. `state` prints local paths, which can contain your login name, and branch names.
+
+---
+
+## What It Is Not
+
+- Not an evaluation of people. It counts commits and changed lines, which does not measure anyone's
+  contribution, productivity or value.
+- Not a ranking unless you ask: it needs `--ranking` or `[ranking] enabled = true` in
+  `reveille.toml`, and the report then states what the score
+  measures and what it does not. JSON and CSV always carry a `rank` column, in table order (by
+  commits; by score with `--ranking`).
+- Not anonymised. A report names the people in the history, with their activity and their email
+  addresses unless you pass `--hide-emails` (which leaves the names). [What the report contains about people](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#what-the-report-contains-about-people)
+  lists it field by field, and [Before you share a report](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#before-you-share-a-report)
+  says what to check.
+- Not a bus factor. Commit concentration says who committed, not who understands the code.
+- Not every commit. Merge commits are excluded, so counts are lower than `git log` shows; the JSON
+  says how many were left out (`merge_commits_excluded`).
 
 ---
 
