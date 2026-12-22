@@ -1416,7 +1416,9 @@ class GitReader:
         """
         try:
             out = str(
-                self._git().rev_list("-1", "--end-of-options", rev, "--", f":(top,literal){path}")
+                self._git().rev_list(
+                    "-1", "--full-history", "--end-of-options", rev, "--", f":(top,literal){path}"
+                )
             )
         except GitCommandError:
             return None

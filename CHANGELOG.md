@@ -42,6 +42,9 @@ before 0.8.0 predate the convention and are left as they were released.
   is not a regular file, as for a named pipe.
 - "Not a valid Git repository" now names `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR` or
   `GIT_OBJECT_DIRECTORY` when one is set in the environment, since each can cause it.
+- When no commit in the window changed a path, `who-changed` now counts that path's commits dated
+  after today, with `--until` as the remedy, and says when an excluded author's commits did. A path
+  that only a merged side branch changed is no longer called a typo.
 
 ---
 

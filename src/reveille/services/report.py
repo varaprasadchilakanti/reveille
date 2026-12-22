@@ -170,16 +170,9 @@ def who_changed_text(
         _refuse_a_path_in_another_repository(config.repo_path, path)
         _refuse_a_path_in_a_submodule_not_here(reader, path, tip)
         said = f"No commit in the analysis window changed '{path}'"
-        # Not on disk is a typo only if no commit ever had it: a sparse checkout leaves
-        # files out, and a deleted file is gone.
-        working_tree = os.path.lexists(config.repo_path / ".git")
-        if working_tree and not os.path.lexists(config.repo_path / path) and tip is not None:
-            ever = reader.ever_changed(path, tip)
-            if ever is False:
-                said += ", and nothing by that name is in the working tree: check the path"
-            elif ever:
-                said += "; commits outside the window or the filters did"
-        raise EmptyRepositoryError(f"{said}.") from exc
+        raise EmptyRepositoryError(
+            f"{said}{_why_no_commit_changed(reader, config, path, tip, cutoff)}."
+        ) from exc
     if reader.commits_dated_after and cutoff is not None:
         _notify(
             on_notice,
@@ -193,6 +186,69 @@ def who_changed_text(
     return Renderer.who_changed_text(
         who_changed(path, commits), window, output_format, limit, analysed_commit=tip
     )
+
+
+def _why_no_commit_changed(
+    reader: GitReader,
+    config: ReportConfig,
+    path: str,
+    tip: str | None,
+    cutoff: datetime.date | None,
+) -> str:
+    """Say why no commit in the window changed `path`, as a clause, or nothing.
+
+    Each reason is a count from this path's own history, not the whole branch's:
+    commits dated after `cutoff`, as the empty read counted them, and whether the
+    same read finds any once the author exclusions are dropped.
+
+    Args:
+        reader: The reader whose path-limited read found nothing.
+        config: The configuration read with.
+        path: The repository-relative path asked about.
+        tip: The commit the history was read from, or None.
+        cutoff: The end of a default window, or None.
+
+    Returns:
+        A clause starting with ", " or "; ", or "" when nothing can be said.
+    """
+    reasons = []
+    dated = reader.commits_dated_after
+    if dated and cutoff is not None:
+        some, them = ("1 commit", "it") if dated == 1 else (f"{dated:,} commits", "them")
+        reasons.append(
+            f"{some} dated after {cutoff.isoformat()} did; --until with a later date counts {them}"
+        )
+    if config.exclude_authors:
+        try:
+            excluded = GitReader(config.repo_path).read_commits(
+                branch=config.branch,
+                since=config.since,
+                until=config.until,
+                exclude_authors=[],
+                dated_until=cutoff,
+                line_counts=False,
+                path=path,
+                exclude_paths=config.exclude_paths,
+                report_unmatched=False,
+                co_authors=False,
+            )
+        except EmptyRepositoryError:
+            excluded = []
+        if excluded:
+            # Not counted: with one author excluded, a count would report that person's work.
+            reasons.append("commits by an excluded author did")
+    if reasons:
+        return "; " + "; ".join(reasons)
+    # Not on disk is a typo only if no commit ever had it: a sparse checkout leaves
+    # files out, and a deleted file is gone.
+    working_tree = os.path.lexists(config.repo_path / ".git")
+    if working_tree and not os.path.lexists(config.repo_path / path) and tip is not None:
+        ever = reader.ever_changed(path, tip)
+        if ever is False:
+            return ", and nothing by that name is in the working tree: check the path"
+        if ever:
+            return "; commits outside the window or the filters did"
+    return ""
 
 
 def state_text(repo_path: Path, output_format: str, limit: int) -> str:
