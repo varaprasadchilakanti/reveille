@@ -45,6 +45,9 @@ before 0.8.0 predate the convention and are left as they were released.
 - When no commit in the window changed a path, `who-changed` now counts that path's commits dated
   after today, with `--until` as the remedy, and says when an excluded author's commits did. A path
   that only a merged side branch changed is no longer called a typo.
+- The `Next:` command a brief prints quoted a `--repo` path holding a line break as `'...\n...'`,
+  which a shell reads as a backslash and an `n`; it is now quoted as `$'...\x0a...'`, which bash
+  reads as the path.
 
 ---
 

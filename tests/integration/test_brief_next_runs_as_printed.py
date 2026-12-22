@@ -14,7 +14,9 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -117,3 +119,26 @@ def test_an_empty_list_says_none(
     lines = result.stdout.splitlines()
     assert areas in lines
     assert types in lines
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows names hold no line feed")
+@pytest.mark.skipif(shutil.which("bash") is None, reason="$'...' quoting is read by bash")
+@pytest.mark.parametrize("output_format", ["text", "markdown"])
+def test_a_repository_path_with_a_line_break_runs_as_printed(
+    tmp_path: Path, output_format: str
+) -> None:
+    repo = tmp_path / "my\nrepo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+    _commit(repo, "Ana", "a.txt", "2026-09-01")
+    first = CliRunner().invoke(
+        app, ["brief", "--repo", str(repo), "--since", "2026-08-01", "--format", output_format]
+    )
+    assert first.exit_code == ExitCode.SUCCESS, first.stderr
+    [hint] = re.findall(r"^Next: `?reveille ([^`\n]+)`?$", first.stdout, re.MULTILINE)
+
+    run = f"{shlex.quote(sys.executable)} -m reveille {hint}"
+    second = subprocess.run(["bash", "-c", run], capture_output=True, text=True, check=False)
+
+    assert second.returncode == ExitCode.NEGATIVE, second.stderr
+    assert "No commits since" in second.stderr

@@ -23,7 +23,6 @@ import itertools
 import json
 import math
 import re
-import shlex
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from html import unescape
@@ -2571,7 +2570,7 @@ def _next_brief(tip: str, until: datetime.date | None, carried: Sequence[str] = 
         start = f"--from {tip[:12]}"
     else:
         start = f"--since {(until + datetime.timedelta(days=1)).isoformat()}"
-    return " ".join(["reveille brief", start, *(shlex.quote(option) for option in carried)])
+    return " ".join(["reveille brief", start, *(shell_word(option) for option in carried)])
 
 
 def _brief_markdown(
