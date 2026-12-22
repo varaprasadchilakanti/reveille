@@ -2824,6 +2824,46 @@ class GitReader:
             return None
         return bytes(raw).decode("utf-8", errors="replace")
 
+    def _note_other_mailmaps(self) -> None:
+        """Warn, once a run, when Git's configuration names a mailmap Reveille does not read.
+
+        Git also applies `mailmap.file` and `mailmap.blob`; Reveille reads only the
+        repository's own `.mailmap`, so its grouping can differ from `git shortlog`.
+        A value naming that same file, or in a bare repository the blob Git reads
+        there by default, is not warned of.
+        """
+        try:
+            out = str(
+                self._git().config("--show-origin", "-z", "--get-regexp", r"^mailmap\.(file|blob)$")
+            )
+        except GitCommandError:  # 1: neither is set; otherwise Git cannot say, so nothing is
+            return
+        # Records alternate origin, then key and value. `_git()` pins both keys empty on
+        # the command line, last; a value from the environment (GIT_CONFIG_PARAMETERS,
+        # GIT_CONFIG_COUNT) has that origin too, so only an empty one there is skipped.
+        fields = out.split("\0")
+        values: dict[str, str] = {}
+        for origin, entry in zip(fields[0::2], fields[1::2], strict=False):
+            key, _, value = entry.partition("\n")
+            if key and (origin != "command line:" or value):
+                values[key] = value  # the last one is the one Git uses
+        keys = sorted(key for key, value in values.items() if value and not self._reads(key, value))
+        if keys:
+            _logger.warning(
+                "%s %s set in Git's configuration and not read: Reveille applies only the "
+                "repository's .mailmap, so it can group authors differently from `git shortlog`.",
+                " and ".join(keys),
+                "is" if len(keys) == 1 else "are",
+                extra={"once": True},
+            )
+
+    def _reads(self, key: str, value: str) -> bool:
+        """Whether a `mailmap.file` or `mailmap.blob` value names the `.mailmap` read anyway."""
+        if key == "mailmap.blob":
+            return self._repo.bare and value == "HEAD:.mailmap"
+        named = Path(os.path.expanduser(value))
+        return named.is_absolute() and named == self._repo_path / ".mailmap"
+
     def _read_mailmap(self) -> _Mailmap:
         """Read and parse the repository's `.mailmap` (all four gitmailmap(5) forms).
 
@@ -2832,6 +2872,7 @@ class GitReader:
         Returns:
             The parsed lookup tables; empty if there is no readable file.
         """
+        self._note_other_mailmaps()
         text = self._committed_mailmap() if self._repo.bare else self._working_mailmap()
         if text is None:
             return _Mailmap()

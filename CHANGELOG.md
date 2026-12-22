@@ -52,6 +52,9 @@ before 0.8.0 predate the convention and are left as they were released.
 - `repos --format csv` showed a CR in a repository path as `\x0d` and a line feed raw, so one row
   could span two lines. Both are now written `\u000d` and `\u000a`, as other control characters
   already were.
+- `mailmap.file` and `mailmap.blob` in Git's configuration were ignored without a word, though
+  `git shortlog` applies them. Reveille still reads only the repository's `.mailmap`; a command that
+  reads history now warns once when either names another mailmap.
 
 ---
 
