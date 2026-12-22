@@ -2096,14 +2096,19 @@ def _assert_not_symlink(output_path: Path) -> None:
         )
 
 
+#: CR and line feed in a CSV cell, written as the cell writes other controls.
+_CSV_LINE_BREAKS = {0x0A: "\\u000a", 0x0D: "\\u000d"}
+
+
 def _neutralise_csv_cell(value: str) -> str:
     r"""Stop a free-text cell from repository metadata being read as a spreadsheet formula.
 
     Names and addresses are attacker-controlled; a leading apostrophe makes a
     spreadsheet treat the cell as text. Control, direction and invisible
-    characters become escapes, as in the HTML report.
+    characters become escapes, as in the HTML report, and so do CR and line feed,
+    so each row is one line.
     """
-    value = value.translate(_UNSHOWABLE)
+    value = value.translate(_UNSHOWABLE).translate(_CSV_LINE_BREAKS)
     if value.startswith(_CSV_FORMULA_PREFIXES):
         return "'" + value
     return value

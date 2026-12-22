@@ -49,6 +49,9 @@ before 0.8.0 predate the convention and are left as they were released.
   which a shell reads as a backslash and an `n`; it is now quoted as `$'...\x0a...'`, which bash
   reads as the path.
 - `state` text and Markdown say a worktree is `locked` or `prunable`, as the JSON already did.
+- `repos --format csv` showed a CR in a repository path as `\x0d` and a line feed raw, so one row
+  could span two lines. Both are now written `\u000d` and `\u000a`, as other control characters
+  already were.
 
 ---
 
