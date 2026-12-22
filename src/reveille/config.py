@@ -240,6 +240,14 @@ def output_path(text: str) -> Path:
     return Path(os.path.abspath(text)) if text != "-" and path == Path("-") else path
 
 
+def _not_a_regular_file(path: Path) -> str:
+    """Say that `path` is not read because it is not a regular file."""
+    return (
+        f"Configuration file '{path}' is not a regular file (a directory, a named pipe or "
+        "a device), so it is not read."
+    )
+
+
 def _read_config_bytes(path: Path, *, follow_links: bool) -> bytes:
     """Read a configuration file that is a regular file of a plausible size.
 
@@ -251,12 +259,11 @@ def _read_config_bytes(path: Path, *, follow_links: bool) -> bytes:
         descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
     else:
         descriptor = open_not_following(path)
+    # Checked before `fdopen`, which refuses a directory's descriptor with an OSError.
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise ConfigurationError(_not_a_regular_file(path))
     with os.fdopen(descriptor, "rb") as handle:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ConfigurationError(
-                f"Configuration file '{path}' is not a regular file (a directory, a "
-                "named pipe or a device), so it is not read."
-            )
         data = handle.read(_MAX_CONFIG_BYTES + 1)
     if len(data) > _MAX_CONFIG_BYTES:
         raise ConfigurationError(
@@ -386,6 +393,9 @@ def read_config_file(
             raise ConfigurationError(
                 f"Configuration file '{path}' is a symbolic link, which is not followed."
             ) from exc
+        # Windows refuses to open a directory at all, so no descriptor is checked.
+        if os.path.isdir(path):  # never raises, unlike Path.is_dir on 3.12
+            raise ConfigurationError(_not_a_regular_file(path)) from exc
         raise ConfigurationError(f"Configuration file '{path}' cannot be read: {exc}") from exc
 
     for section in ("report", "filters", "ranking", "areas"):

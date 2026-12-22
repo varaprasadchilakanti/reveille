@@ -38,6 +38,9 @@ before 0.8.0 predate the convention and are left as they were released.
   end, or starting with `'`, is wrapped in single quotes.
 - `brief --from <revision>` or `--since <date>` on a current branch with no commits said "No
   commits since"; it now names a branch or tag that has commits, as `brief` without them does.
+- `--config <directory>` said "cannot be read: [Errno 21] Is a directory: 3"; it now says the path
+  is not a regular file, as for a named pipe.
+
 ---
 
 ## [0.11.0] — 2026-12-11 — Git Text Read as Git Reads It, Windows, and Security Fixes
