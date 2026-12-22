@@ -2406,8 +2406,16 @@ def _state_document(
 
 
 def _checked_out(worktree: Worktree) -> str:
-    """What a worktree has checked out: its branch, `detached`, or `bare`."""
-    return "bare" if worktree.bare else worktree.branch or "detached"
+    """What a worktree has checked out (its branch, `detached` or `bare`), then its flags.
+
+    `locked` and `prunable` are Git's words, as JSON carries them: `git worktree prune`
+    removes a prunable entry and keeps a locked one.
+    """
+    shown = "bare" if worktree.bare else worktree.branch or "detached"
+    flags = [
+        flag for flag, on in (("locked", worktree.locked), ("prunable", worktree.prunable)) if on
+    ]
+    return f"({shown})" + (f" {' and '.join(flags)}" if flags else "")
 
 
 def _other_worktrees(state: RepositoryState) -> tuple[list[Worktree], str]:
@@ -2444,7 +2452,7 @@ def _state_lines(
     lines.extend(_working_tree_lines(state, limit))
     extra = ["1 stash" if state.stashes == 1 else f"{state.stashes:,} stashes"]
     worktrees, called = _other_worktrees(state)
-    others = [f"{w.path} ({_checked_out(w)})" for w in worktrees]
+    others = [f"{w.path} {_checked_out(w)}" for w in worktrees]
     if others:
         extra.append(f"{_counted(len(others), called)}: {_listed(others, limit)}")
     lines.append("; ".join(extra) + ".")
@@ -2640,7 +2648,7 @@ def _state_markdown(state: RepositoryState, name: str, history_replaced: bool, l
             lines.append(f"  - {label}: {_md_listed(items, limit)}")
     lines.append(f"- **Stashes:** {state.stashes:,}")
     worktrees, called = _other_worktrees(state)
-    others = [f"{w.path} ({_checked_out(w)})" for w in worktrees]
+    others = [f"{w.path} {_checked_out(w)}" for w in worktrees]
     if others:
         lines.append(f"- **{called.capitalize()}s:** {_md_listed(others, limit)}")
     lines.append(

@@ -48,6 +48,7 @@ before 0.8.0 predate the convention and are left as they were released.
 - The `Next:` command a brief prints quoted a `--repo` path holding a line break as `'...\n...'`,
   which a shell reads as a backslash and an `n`; it is now quoted as `$'...\x0a...'`, which bash
   reads as the path.
+- `state` text and Markdown say a worktree is `locked` or `prunable`, as the JSON already did.
 
 ---
 
