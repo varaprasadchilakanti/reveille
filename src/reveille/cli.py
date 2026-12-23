@@ -48,7 +48,12 @@ from reveille.exceptions import (
     NoRepositoryReadError,
     ReveilleError,
 )
-from reveille.git_directory import holds_a_git_directory, in_a_git_directory, is_a_linked_worktree
+from reveille.git_directory import (
+    holds_a_git_directory,
+    in_a_git_directory,
+    is_a_linked_worktree,
+    read_regular,
+)
 from reveille.undecoded import SHOWN_ESCAPED, json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
@@ -868,7 +873,7 @@ def _git_directories(repo_path: Path) -> list[Path]:
         return []
     directories = [git_dir]
     try:
-        common = (git_dir / "commondir").read_text(encoding="utf-8", errors="replace").strip()
+        common = read_regular(git_dir / "commondir", 4096).decode("utf-8", "replace").strip()
     except OSError:
         return directories
     if common:

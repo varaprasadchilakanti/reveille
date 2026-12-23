@@ -55,7 +55,7 @@ from reveille.domain.models import (
 from reveille.domain.repositories import MAX_SEARCH_DEPTH
 from reveille.domain.state import RepositoryState, Worktree, quiet_branches
 from reveille.exceptions import EmptyRepositoryError, RepositoryError
-from reveille.git_directory import holds_a_git_directory
+from reveille.git_directory import holds_a_git_directory, read_regular
 from reveille.nofollow import open_not_following
 from reveille.undecoded import shell_word
 
@@ -3989,11 +3989,11 @@ def _git_directory_of(tree: Path) -> Path | None:
         descriptor = os.open(dotgit, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(descriptor, "rb") as handle:
             line = _gitfile_value(handle.read(_MAX_GITFILE_BYTES))
-    except OSError:
+        if not line.startswith("gitdir: "):
+            return None
+        return (tree / line.removeprefix("gitdir: ")).resolve()
+    except (OSError, RuntimeError):  # Python 3.12 raises RuntimeError for a link loop
         return None
-    if not line.startswith("gitdir: "):
-        return None
-    return (tree / line.removeprefix("gitdir: ")).resolve()
 
 
 def _gitfile_value(raw: bytes) -> str:
@@ -4027,14 +4027,12 @@ def main_worktree_of(tree: Path) -> Path | None:
     if git_directory is None:
         return None
     try:
-        # TODO(git_reader): open with O_NONBLOCK, as `_git_directory_of` does (a FIFO here blocks).
-        with (git_directory / "commondir").open("rb") as handle:
-            line = _gitfile_value(handle.read(_MAX_GITFILE_BYTES))
-    except OSError:
+        line = _gitfile_value(read_regular(git_directory / "commondir", _MAX_GITFILE_BYTES))
+        if not line:
+            return None
+        common = (git_directory / line).resolve()
+    except (OSError, RuntimeError):  # Python 3.12 raises RuntimeError for a link loop
         return None
-    if not line:
-        return None
-    common = (git_directory / line).resolve()
     if not common.is_dir():
         return None  # named, but missing
     return common.parent if common.name == ".git" else common

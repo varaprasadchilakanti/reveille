@@ -181,7 +181,9 @@ def changed_with_text(
     Raises:
         EmptyRepositoryError: If no commit in the window changed the path.
     """
-    reader, tip, commits, window = _commits_changing(config, path, on_notice)
+    reader, tip, commits, window = _commits_changing(
+        config, path, on_notice, command="changed-with"
+    )
     history = reader.changed_files([c.sha for c in commits], config.exclude_paths)
     return Renderer.changed_with_text(
         changed_with(path, history), window, output_format, limit, analysed_commit=tip
@@ -189,7 +191,10 @@ def changed_with_text(
 
 
 def _commits_changing(
-    config: ReportConfig, path: str, on_notice: Callable[[str], None] | None
+    config: ReportConfig,
+    path: str,
+    on_notice: Callable[[str], None] | None,
+    command: str = "who-changed",
 ) -> tuple[GitReader, str | None, list[Commit], tuple[datetime.date, datetime.date]]:
     """Read the commits in the window that changed `path`, with what to say about them.
 
@@ -197,6 +202,7 @@ def _commits_changing(
         config: Validated configuration.
         path: A repository-relative path, file or directory.
         on_notice: As for generate_report.
+        command: The command asked, named in the hint for a nested repository.
 
     Returns:
         The reader, the analysed commit, the commits newest first, and the window.
@@ -224,7 +230,7 @@ def _commits_changing(
     except EmptyRepositoryError as exc:
         if tip is None and config.branch is None:
             raise EmptyRepositoryError(reader.no_commits_reason()) from exc
-        _refuse_a_path_in_another_repository(config.repo_path, path)
+        _refuse_a_path_in_another_repository(config.repo_path, path, command)
         _refuse_a_path_in_a_submodule_not_here(reader, path, tip)
         said = f"No commit in the analysis window changed '{path}'"
         raise EmptyRepositoryError(
@@ -592,7 +598,7 @@ def _repository_row(
         return RepositoryActivity(relative, "not_read", reason=reason), set()
 
 
-def _refuse_a_path_in_another_repository(repo_path: Path, path: str) -> None:
+def _refuse_a_path_in_another_repository(repo_path: Path, path: str, command: str) -> None:
     """Exit 2, not "no commit changed it", for a path inside a submodule or nested clone.
 
     That history is not this one's, so "no" would be a false negative. Asked only
@@ -616,7 +622,7 @@ def _refuse_a_path_in_another_repository(repo_path: Path, path: str) -> None:
         if os.path.normpath(nested) == "." or not is_repository(candidate):
             continue
         rest = shell_word("/".join(parts[depth:]) or ".")
-        ask = f"Ask it: `reveille who-changed {rest} --repo {shell_word(str(candidate))}`."
+        ask = f"Ask it: `reveille {command} {rest} --repo {shell_word(str(candidate))}`."
         if main_worktree_of(candidate) == this_main:
             raise RepositoryError(
                 f"{where} another working tree of this repository, with a checkout of its own. "

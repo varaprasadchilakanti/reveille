@@ -106,6 +106,15 @@ def test_a_path_inside_a_nested_clone_is_still_named_another_repository(repo: Pa
 
     assert code == ExitCode.CANNOT_RUN, stderr
     assert "'inner/x' is inside 'inner', another repository" in stderr
+    assert "Ask it: `reveille who-changed x --repo" in stderr
+
+
+def test_changed_with_suggests_itself_for_a_nested_clone(repo: Path) -> None:
+    result = CliRunner().invoke(app, ["changed-with", "inner/x", "--repo", str(repo)])
+    stderr = " ".join(result.stderr.split())
+
+    assert result.exit_code == ExitCode.CANNOT_RUN, stderr
+    assert "Ask it: `reveille changed-with x --repo" in stderr
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")

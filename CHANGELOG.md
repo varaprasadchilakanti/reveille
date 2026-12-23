@@ -40,6 +40,14 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A named pipe at `.git/commondir`, as a copied or unpacked repository can hold, made `generate`,
+  `init`, `repos`, `who-changed` and `changed-with` wait for ever, past the 300-second limit. It is
+  now read without waiting: `generate` exits 2 naming the file, and `repos` reports the row as not
+  read.
+- A `.git` that is a symbolic link to itself made `repos` stop with a defect message and no rows;
+  it is now one row not read.
+- `changed-with` on a path inside a nested repository suggested `reveille who-changed`; it now
+  suggests `reveille changed-with`.
 - `brief` on a repository whose HEAD names a missing commit exited 1, saying the branch had no
   commits and to name it with `--branch`. It now exits 2 and says the repository is damaged, as
   `summary`, `generate` and `validate` do.
