@@ -771,7 +771,7 @@ class Renderer:
         output_format: str,
         limit: int,
         until: datetime.date | None = None,
-        carried: Sequence[str] = (),
+        carried: Sequence[str] | None = (),
     ) -> str:
         """Render a brief as JSON or plain lines (ADR 0022). Names nobody.
 
@@ -784,7 +784,8 @@ class Renderer:
             output_format: "json", "text", "markdown" or "line".
             limit: The most entries any list carries.
             until: The window's last day, when the caller closed it.
-            carried: The options the next brief repeats to read the same history.
+            carried: The options the next brief repeats to read the same history; None
+                prints no next brief.
 
         Returns:
             The brief.
@@ -856,7 +857,8 @@ class Renderer:
             )
         if tags:
             lines.append(f"Tags in the range: {listed([_item(tag) for tag in tags])}.")
-        lines.append(f"Next: {_next_brief(tip, until, carried)}")
+        if carried is not None:
+            lines.append(f"Next: {_next_brief(tip, until, carried)}")
         lines.append(_NOTICE)
         return _joined(lines)
 
@@ -2680,7 +2682,7 @@ def _brief_markdown(
     tags: list[str],
     limit: int,
     until: datetime.date | None = None,
-    carried: Sequence[str] = (),
+    carried: Sequence[str] | None = (),
 ) -> str:
     """Render a brief as Markdown (ADR 0022)."""
     named, commit = point
@@ -2706,7 +2708,9 @@ def _brief_markdown(
         )
     if tags:
         lines.append(f"- **Tags in the range:** {_md_listed(tags, limit)}")
-    lines += ["", f"Next: {_md(_next_brief(tip, until, carried))}", "", f"> {_NOTICE}"]
+    if carried is not None:
+        lines += ["", f"Next: {_md(_next_brief(tip, until, carried))}"]
+    lines += ["", f"> {_NOTICE}"]
     return _joined(lines)
 
 

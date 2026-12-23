@@ -39,6 +39,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 - With `--hide-emails`, the warning that an `--exclude-author` value matched more than one address
   listed those addresses on stderr, where a CI log keeps them. It now gives their number.
+- `brief`'s text and Markdown repeated each `--exclude-author` value in the `Next:` command, so
+  a brief passed on showed whom was left out. With `--exclude-author` given, no `Next:` command is
+  printed; the JSON's `analysed_commit` is still the `--from` for the next brief.
 - The hotspot and file-type charts showed ` lead`, `lead` and `lead ` as one bar, and a tab or
   line break in a path as a space. Each path is now its own bar: a backslash is doubled, a tab,
   carriage return or line feed is written `\t`, `\r` or `\n`, and a path with a space at either

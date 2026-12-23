@@ -1630,12 +1630,13 @@ def brief(
     # The suggested next brief repeats what chose the history, as typed, so it runs from here.
     carried = ["--repo", str(repo)] if repo != Path(".") else []
     carried += ["--branch", branch] if branch is not None else []
-    carried += [part for name in exclude_author or [] for part in ("--exclude-author", name)]
     carried += [part for path in exclude_path or [] for part in ("--exclude-path", path)]
     carried += ["--deterministic"] if deterministic else []
+    # Repeating --exclude-author would show whom was left out in a brief that is pasted on.
+    suggested = None if exclude_author else carried
     _run_query(
         lambda notice: brief_text(
-            config, from_revision, output_format, limit, on_notice=notice, carried=carried
+            config, from_revision, output_format, limit, on_notice=notice, carried=suggested
         )
     )
 
