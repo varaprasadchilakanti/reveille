@@ -467,6 +467,8 @@
     "point.from",
     "repository",
     "repository.analysed_branch",
+    "repository.exclude_authors_count",
+    "repository.exclude_paths",
     "repository.name",
     "reveille_version",
     "schema_version",

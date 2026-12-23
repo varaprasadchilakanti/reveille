@@ -424,6 +424,7 @@ REPOSITORY_TEXT: dict[str, tuple[str, ...]] = {
     "brief": (
         "repository.name",
         "repository.analysed_branch",
+        "repository.exclude_paths[]",
         "point.from",
         "areas.list[].area",
         "file_types.list[].type",

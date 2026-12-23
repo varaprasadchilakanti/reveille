@@ -32,7 +32,9 @@ before 0.8.0 predate the convention and are left as they were released.
   included.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
   in `generate`, `repository.exclude_authors_count`, `repository.exclude_commits` and
-  `repository.commits_excluded_by_id` in `summary`, and the `changed-with` document. Every 1.3 field is unchanged.
+  `repository.commits_excluded_by_id` in `summary`, `repository.exclude_authors_count`
+  and `repository.exclude_paths` in `brief`, and the `changed-with`
+  document. Every 1.3 field is unchanged.
 
 ### Changed
 
@@ -44,6 +46,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A `brief` with `--exclude-author` or `--exclude-path` did not say so, and read as one of the whole
+  history once passed on. It now states what it left out: the paths, and the number of author
+  values, never the authors.
 - A named pipe or device at `info/sparse-checkout`, `info/exclude`, `info/attributes` or an
   operation's file (`BISECT_START`, `BISECT_LOG`, `CHERRY_PICK_HEAD`, `rebase-merge/head-name`)
   made Git wait until Reveille's time limit, up to 300 seconds. It is now refused at once (exit 2),

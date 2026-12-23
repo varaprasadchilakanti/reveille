@@ -394,7 +394,10 @@ changed after 90 or more days without a commit, and tags whose commit lies in th
 nobody and gives no line counts and no measure over time (no Gini or quiet run). It ends with the
 commit it reached, and `reveille brief --from <that commit>` next time gives what changed since. A
 revision that is not an ancestor of the branch is allowed and stated. Between two commits the
-answer depends on nothing else, so it is reproducible without `--deterministic`.
+answer depends on nothing else, so it is reproducible without `--deterministic`. When
+`--exclude-author` or `--exclude-path` left commits out, a line says so: the paths, and the number
+of author values, never the authors (JSON: `repository.exclude_authors_count` and
+`repository.exclude_paths`).
 
 Area paths and tag names come from the repository and can name people (`users/jsmith/`). With one
 or two people, the counts can identify someone.

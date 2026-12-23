@@ -786,6 +786,7 @@ class Renderer:
         until: datetime.date | None = None,
         carried: Sequence[str] = (),
         authors_withheld: bool = False,
+        excluded: BriefExclusions = (0, ()),
     ) -> str:
         """Render a brief as JSON or plain lines (ADR 0022). Names nobody.
 
@@ -801,6 +802,9 @@ class Renderer:
             carried: The options the next brief repeats to read the same history.
             authors_withheld: Whether `--exclude-author` was given; its values are not
                 repeated, and the next brief says to add them.
+            excluded: How many `--exclude-author` values were given, and the
+                `--exclude-path` values: a brief passed on says what it left out,
+                naming no one.
 
         Returns:
             The brief.
@@ -816,7 +820,12 @@ class Renderer:
                     "schema_version": SCHEMA_VERSION,
                     "document": "brief",
                     "reveille_version": __version__,
-                    "repository": {"name": repository[0], "analysed_branch": repository[1]},
+                    "repository": {
+                        "name": repository[0],
+                        "analysed_branch": repository[1],
+                        "exclude_authors_count": excluded[0],
+                        "exclude_paths": list(excluded[1]),
+                    },
                     "point": {"from": named, "commit": commit}
                     if commit is not None
                     else {"since": named},
@@ -844,7 +853,16 @@ class Renderer:
 
         if output_format == "markdown":
             return _brief_markdown(
-                facts, repository, point, tip, tags, limit, until, carried, authors_withheld
+                facts,
+                repository,
+                point,
+                tip,
+                tags,
+                limit,
+                until,
+                carried,
+                authors_withheld,
+                excluded,
             )
         if output_format == "line":
             return _brief_line(facts, repository, named, tip, tags)
@@ -874,6 +892,8 @@ class Renderer:
             )
         if tags:
             lines.append(f"Tags in the range: {listed([_item(tag) for tag in tags])}.")
+        if left_out := _brief_left_out(excluded):
+            lines.append(left_out)
         lines.append(f"Next: {_next_brief(tip, until, carried)}{_withheld(authors_withheld)}")
         lines.append(_NOTICE)
         return _joined(lines)
@@ -1415,6 +1435,27 @@ def _brief_from(tag: str) -> str:
 def _counted(n: int, singular: str) -> str:
     """Return "1 thing" or "N things"."""
     return f"{n:,} {singular}" if n == 1 else f"{n:,} {singular}s"
+
+
+#: How many `--exclude-author` values were given, then the `--exclude-path` values.
+BriefExclusions = tuple[int, Sequence[str]]
+
+
+def _brief_left_out(
+    excluded: BriefExclusions, shown: Callable[[str], str] = lambda path: _item(path)
+) -> str | None:
+    """Say what a brief left out by request, authors by count only; None when nothing was.
+
+    Args:
+        excluded: As for `Renderer.brief_text`.
+        shown: How a path is written: quoted for text, a code span for Markdown.
+    """
+    authors, paths = excluded
+    parts = [
+        *([f"the commits of {_counted(authors, '--exclude-author value')}"] if authors else []),
+        *([", ".join(shown(path) for path in paths)] if paths else []),
+    ]
+    return f"Not counted, by request: {'; '.join(parts)}." if parts else None
 
 
 def _authors_excluded(repo: dict[str, Any]) -> str:
@@ -2714,6 +2755,7 @@ def _brief_markdown(
     until: datetime.date | None = None,
     carried: Sequence[str] = (),
     authors_withheld: bool = False,
+    excluded: BriefExclusions = (0, ()),
 ) -> str:
     """Render a brief as Markdown (ADR 0022)."""
     named, commit = point
@@ -2739,6 +2781,8 @@ def _brief_markdown(
         )
     if tags:
         lines.append(f"- **Tags in the range:** {_md_listed(tags, limit)}")
+    if left_out := _brief_left_out(excluded, _md):
+        lines.append(f"- {left_out}")
     next_brief = f"Next: {_md(_next_brief(tip, until, carried))}{_withheld(authors_withheld)}"
     lines += ["", next_brief, "", f"> {_NOTICE}"]
     return _joined(lines)

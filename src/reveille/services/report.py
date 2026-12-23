@@ -889,6 +889,7 @@ def brief_text(
         until=config.until,
         carried=carried,
         authors_withheld=authors_withheld,
+        excluded=(len(config.exclude_authors), tuple(config.exclude_paths)),
     )
 
 
