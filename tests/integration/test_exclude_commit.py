@@ -128,7 +128,9 @@ def test_a_bad_line_in_the_list_file_is_named(repo: tuple[Path, str]) -> None:
     assert "line 2" in result.stderr and "'HEAD~1'" in result.stderr
 
 
-def test_only_excluded_commits_left_says_which_option_to_remove(repo: tuple[Path, str]) -> None:
+def test_only_excluded_commits_left_says_to_remove_a_commit_exclusion(
+    repo: tuple[Path, str],
+) -> None:
     path, _ = repo
     every = _git(path, "rev-list", "HEAD").split()
     options = [part for sha in every for part in ("--exclude-commit", sha)]
@@ -136,7 +138,7 @@ def test_only_excluded_commits_left_says_which_option_to_remove(repo: tuple[Path
     result = CliRunner().invoke(app, ["summary", "--repo", str(path), *options])
 
     assert result.exit_code == ExitCode.NEGATIVE, result.stderr
-    assert "--exclude-commit" in result.stderr + result.stdout
+    assert "Try removing a commit exclusion." in result.stderr
 
 
 def test_a_missing_list_file_cannot_run(repo: tuple[Path, str]) -> None:

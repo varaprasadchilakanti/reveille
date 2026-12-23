@@ -58,6 +58,10 @@ before 0.8.0 predate the convention and are left as they were released.
 - With `GIT_CONFIG` set in the environment, every command that reads a repository now exits 2 and
   says to unset it. `git config` then reads only that file, so the checks Reveille makes on Git's
   configuration before a read could miss what the repository's own configuration sets.
+- An empty window advised widening the date range even when no commit lay outside it, and named
+  `--exclude-author`, `--exclude-path` or `--exclude-commit` when the filter came from
+  `reveille.toml`. It now suggests widening only when a commit lies outside the window, and names an
+  author, path or commit exclusion.
 
 ---
 

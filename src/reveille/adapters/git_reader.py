@@ -1259,11 +1259,14 @@ class GitReader:
             )
 
         if not commits:
+            # Named by kind, not by option: a filter can come from reveille.toml.
             narrowed = {
-                "widening the date range": since is not None or until is not None,
-                "removing an --exclude-author value": bool(exclude_authors),
-                "removing an --exclude-path value": bool(exclude_paths),
-                "removing an --exclude-commit value": excluded_by_id > 0,
+                "widening the date range": self._a_commit_outside(
+                    walk, since, until, path=path, exclude_paths=exclude_paths
+                ),
+                "removing an author exclusion": bool(exclude_authors),
+                "removing a path exclusion": bool(exclude_paths),
+                "removing a commit exclusion": excluded_by_id > 0,
             }
             raise _nothing_counted(
                 self.commits_unreadable,
@@ -1276,6 +1279,54 @@ class GitReader:
             "read %d commits from %s (%d git log records)", len(commits), rev, record_count
         )
         return _newest_first(commits, log_order)
+
+    def _a_commit_outside(
+        self,
+        walk: str,
+        since: datetime.date | None,
+        until: datetime.date | None,
+        *,
+        path: str | None,
+        exclude_paths: Sequence[str],
+    ) -> bool:
+        """Whether a commit lies before `since` or after `until`, so a wider window could count it.
+
+        The path and path exclusions apply as in the read, empty commits included;
+        author and commit exclusions do not, so a commit found may still be left out
+        by them.
+        """
+        bounds: list[str | None] = []
+        # Git's date options reach only 1970 to 2099 (see `_GIT_FIRST_DAY`); past them
+        # nothing is looked for.
+        if since is not None and since > _GIT_FIRST_DAY:
+            # Git's `--before` includes its instant, so the day before's last second.
+            last = min(since, _GIT_LAST_DAY + datetime.timedelta(days=1))
+            bounds.append(
+                f"--before={(last - datetime.timedelta(days=1)).isoformat()}T23:59:59+00:00"
+            )
+        if until is not None and until < _GIT_LAST_DAY:
+            after = _git_after(until + datetime.timedelta(days=1))
+            flag = "--since-as-filter" if self._supports_since_as_filter() else "--after"
+            bounds.append(None if after is None else f"{flag}={after}")
+        for bound in bounds:
+            window = [] if bound is None else [bound]
+            _, args, _ = _build_log_args(
+                walk, None, None, line_counts=False, path=path, exclude_paths=exclude_paths
+            )
+            if str(self._git().rev_list("--max-count=1", *window, *args)).strip():
+                return True
+            if exclude_paths and path is None and self._an_empty_commit(walk, window):
+                return True
+        return False
+
+    def _an_empty_commit(self, walk: str, window: list[str]) -> bool:
+        """Whether a commit in `window` changed no file; a path exclusion hides one from Git."""
+        _, every_args, _ = _build_log_args(walk, None, None, line_counts=False)
+        every = set(str(self._git().rev_list(*window, *every_args)).split())
+        if not every:
+            return False
+        touching = str(self._git().rev_list("--full-history", *window, *every_args, ":(top)"))
+        return bool(every - set(touching.split()))
 
     def aggregate_contributor_stats(
         self,

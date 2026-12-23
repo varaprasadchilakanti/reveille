@@ -86,6 +86,7 @@ _OPTIONS = {
         "--before=",
         "--count",
         "--full-history",
+        "--max-count=",
         "--merges",
         "--no-merges",
         "--since-as-filter=",
