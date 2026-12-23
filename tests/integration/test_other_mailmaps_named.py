@@ -107,6 +107,19 @@ def test_the_file_read_anyway_is_not_named(repo: Path) -> None:
     assert _NOT_READ not in _summary_stderr(repo)
 
 
+@pytest.mark.parametrize("value", [".mailmap", "./.mailmap", "sub/../.mailmap"])
+def test_a_relative_path_to_the_file_read_anyway_is_not_named(repo: Path, value: str) -> None:
+    _config(repo, "mailmap.file", value)
+
+    assert _NOT_READ not in _summary_stderr(repo)
+
+
+def test_a_relative_path_to_another_file_is_named(repo: Path) -> None:
+    _config(repo, "mailmap.file", "other.map")
+
+    assert _NOT_READ in _summary_stderr(repo)
+
+
 def test_the_blob_a_bare_repository_reads_anyway_is_not_named(repo: Path) -> None:
     bare = repo.parent / "b.git"
     subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(bare)], check=True)
@@ -114,4 +127,12 @@ def test_the_blob_a_bare_repository_reads_anyway_is_not_named(repo: Path) -> Non
 
     assert _NOT_READ not in _summary_stderr(bare)
     _config(bare, "mailmap.blob", "HEAD:other")
+    assert _NOT_READ in _summary_stderr(bare)
+
+
+def test_a_relative_file_in_a_bare_repository_is_named(repo: Path) -> None:
+    bare = repo.parent / "b.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(bare)], check=True)
+    _config(bare, "mailmap.file", ".mailmap")
+
     assert _NOT_READ in _summary_stderr(bare)

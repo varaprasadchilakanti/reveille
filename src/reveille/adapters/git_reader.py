@@ -2869,8 +2869,14 @@ class GitReader:
         """Whether a `mailmap.file` or `mailmap.blob` value names the `.mailmap` read anyway."""
         if key == "mailmap.blob":
             return self._repo.bare and value == "HEAD:.mailmap"
+        # Git reads a relative path from the top of the working tree; a bare
+        # repository has no working `.mailmap` for one to name.
         named = Path(os.path.expanduser(value))
-        return named.is_absolute() and named == self._repo_path / ".mailmap"
+        if not named.is_absolute():
+            if self._repo.bare:
+                return False
+            named = self._repo_path / named
+        return Path(os.path.normpath(named)) == self._repo_path / ".mailmap"
 
     def _read_mailmap(self) -> _Mailmap:
         """Read and parse the repository's `.mailmap` (all four gitmailmap(5) forms).
