@@ -18,6 +18,7 @@ before 0.8.0 predate the convention and are left as they were released.
 - `generate --no-config` ignores a `reveille.toml` in the current directory. No flag could switch
   off `[areas] enabled` or clear a file's exclusions. The notice for a discovered file now also
   says what it turns on or leaves out: the ranking, authors by area, excluded authors.
+  The file `reveille init` writes no longer says flags always take precedence over it.
 - `--exclude-commit <id>` and `--exclude-commits-file <file>` leave commits out of every figure,
   such as a reformat whose changed lines would otherwise count as churn. The file is read in the
   format of Git's `blame.ignoreRevsFile`, so a `.git-blame-ignore-revs` listing commit IDs works
