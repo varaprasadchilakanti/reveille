@@ -170,16 +170,9 @@ def who_changed_text(
         _refuse_a_path_in_another_repository(config.repo_path, path)
         _refuse_a_path_in_a_submodule_not_here(reader, path, tip)
         said = f"No commit in the analysis window changed '{path}'"
-        # Not on disk is a typo only if no commit ever had it: a sparse checkout leaves
-        # files out, and a deleted file is gone.
-        working_tree = os.path.lexists(config.repo_path / ".git")
-        if working_tree and not os.path.lexists(config.repo_path / path) and tip is not None:
-            ever = reader.ever_changed(path, tip)
-            if ever is False:
-                said += ", and nothing by that name is in the working tree: check the path"
-            elif ever:
-                said += "; commits outside the window or the filters did"
-        raise EmptyRepositoryError(f"{said}.") from exc
+        raise EmptyRepositoryError(
+            f"{said}{_why_no_commit_changed(reader, config, path, tip, cutoff)}."
+        ) from exc
     if reader.commits_dated_after and cutoff is not None:
         _notify(
             on_notice,
@@ -193,6 +186,69 @@ def who_changed_text(
     return Renderer.who_changed_text(
         who_changed(path, commits), window, output_format, limit, analysed_commit=tip
     )
+
+
+def _why_no_commit_changed(
+    reader: GitReader,
+    config: ReportConfig,
+    path: str,
+    tip: str | None,
+    cutoff: datetime.date | None,
+) -> str:
+    """Say why no commit in the window changed `path`, as a clause, or nothing.
+
+    Each reason is a count from this path's own history, not the whole branch's:
+    commits dated after `cutoff`, as the empty read counted them, and whether the
+    same read finds any once the author exclusions are dropped.
+
+    Args:
+        reader: The reader whose path-limited read found nothing.
+        config: The configuration read with.
+        path: The repository-relative path asked about.
+        tip: The commit the history was read from, or None.
+        cutoff: The end of a default window, or None.
+
+    Returns:
+        A clause starting with ", " or "; ", or "" when nothing can be said.
+    """
+    reasons = []
+    dated = reader.commits_dated_after
+    if dated and cutoff is not None:
+        some, them = ("1 commit", "it") if dated == 1 else (f"{dated:,} commits", "them")
+        reasons.append(
+            f"{some} dated after {cutoff.isoformat()} did; --until with a later date counts {them}"
+        )
+    if config.exclude_authors:
+        try:
+            excluded = GitReader(config.repo_path).read_commits(
+                branch=config.branch,
+                since=config.since,
+                until=config.until,
+                exclude_authors=[],
+                dated_until=cutoff,
+                line_counts=False,
+                path=path,
+                exclude_paths=config.exclude_paths,
+                report_unmatched=False,
+                co_authors=False,
+            )
+        except EmptyRepositoryError:
+            excluded = []
+        if excluded:
+            # Not counted: with one author excluded, a count would report that person's work.
+            reasons.append("commits by an excluded author did")
+    if reasons:
+        return "; " + "; ".join(reasons)
+    # Not on disk is a typo only if no commit ever had it: a sparse checkout leaves
+    # files out, and a deleted file is gone.
+    working_tree = os.path.lexists(config.repo_path / ".git")
+    if working_tree and not os.path.lexists(config.repo_path / path) and tip is not None:
+        ever = reader.ever_changed(path, tip)
+        if ever is False:
+            return ", and nothing by that name is in the working tree: check the path"
+        if ever:
+            return "; commits outside the window or the filters did"
+    return ""
 
 
 def state_text(repo_path: Path, output_format: str, limit: int) -> str:
@@ -655,15 +711,16 @@ def brief_text(
         carried: The options the suggested next brief repeats, as the caller gave them.
 
     Raises:
-        EmptyRepositoryError: If nothing changed after the point.
+        EmptyRepositoryError: If nothing changed after the point, or the current
+            branch has no commits.
+        RepositoryError: If the start point or the branch names no commit.
     """
     reader = GitReader(config.repo_path)
     if from_revision is None and config.since is None:
         # Settle the branch first, so "no tag" is never said for another reason.
         if config.branch is not None:
             reader.resolve_commit(reader.branch_revision(config.branch))
-        elif reader.resolve_head_sha() is None:
-            raise EmptyRepositoryError(reader.no_commits_reason())
+        _refuse_an_unborn_current_branch(reader, config.branch)
         # With --until, a tag after it would start the brief after its own end (ADR 0031).
         from_revision = reader.latest_tag(reader.branch_revision(config.branch), config.until)
         if from_revision is None:
@@ -675,7 +732,9 @@ def brief_text(
         # Resolved as a tag: a tag named like a commit hash would resolve to that commit.
         from_commit: str | None = reader.resolve_commit(f"refs/tags/{from_revision}")
     else:
+        # A revision that names nothing cannot run (exit 2), whatever the branch holds.
         from_commit = reader.resolve_commit(from_revision) if from_revision is not None else None
+        _refuse_an_unborn_current_branch(reader, config.branch)
     # Between two commits no clock enters; a date point ends the window today, as summary does.
     cutoff = (
         _today()
@@ -980,6 +1039,19 @@ def _note_cut_csv(
 
 #: Said when a shallow clone is read, since the history it does not hold is not counted.
 _SHALLOW_NOTE = "This is a shallow clone, so only the history it holds is analysed."
+
+
+def _refuse_an_unborn_current_branch(reader: GitReader, branch: str | None) -> None:
+    """Raise when no branch is named and the current one has no commits.
+
+    That is why nothing is counted, whatever the start point, so the reason names
+    a branch or tag that has commits.
+
+    Raises:
+        EmptyRepositoryError: If `branch` is None and HEAD has no commit.
+    """
+    if branch is None and reader.resolve_head_sha() is None:
+        raise EmptyRepositoryError(reader.no_commits_reason())
 
 
 def _read_noting_shallow(

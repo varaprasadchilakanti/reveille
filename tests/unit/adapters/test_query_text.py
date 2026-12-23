@@ -65,7 +65,7 @@ def test_state_text_states_everything() -> None:
         "In progress: merge.",
         "Conflicted: c.txt.",
     ]
-    assert "2 stashes; 1 other worktree: /w (detached)." in lines
+    assert "2 stashes; 1 other worktree: /w (detached) locked." in lines
     assert (
         "Branches: 4 local, 1 merged into this commit, 2 with no commit in 90 days before it."
         in lines
@@ -88,7 +88,7 @@ def test_state_markdown_states_everything() -> None:
         "- **Conflicted:** `c.txt`",
         "  - Staged: `s.txt`",
         "- **Stashes:** 2",
-        "- **Other worktrees:** `/w (detached)`",
+        "- **Other worktrees:** `/w (detached) locked`",
         "- **Latest tag:** `v1.0`, 5 commits since",
         "- **Not run:** content filters",
         "- Shallow clone: only part of the history is present.",
@@ -255,7 +255,10 @@ def test_state_lists_the_worktrees_other_than_the_one_marked_current() -> None:
 
 @pytest.mark.parametrize(
     ("fmt", "expected"),
-    [("text", "2 stashes; 2 worktrees: /r (main), /w (detached)."), ("markdown", "**Worktrees:**")],
+    [
+        ("text", "2 stashes; 2 worktrees: /r (main), /w (detached) locked."),
+        ("markdown", "**Worktrees:**"),
+    ],
 )
 def test_when_the_worktree_read_is_not_known_none_is_called_other(fmt: str, expected: str) -> None:
     """It was taken to be the first: from a moved worktree, the main one was "other"."""

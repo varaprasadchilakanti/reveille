@@ -151,3 +151,23 @@ def test_a_tag_of_a_tag_of_a_commit_is_named(repo: Path, tmp_path: Path) -> None
     assert code == ExitCode.NEGATIVE, stderr
     assert "for example --branch outer." in stderr, stderr
     assert _run(repo, ["summary", "--branch", "outer"], tmp_path)[0] == ExitCode.SUCCESS
+
+
+@pytest.mark.parametrize("start", [["--from", "main"], ["--since", "2000-01-01"]], ids=str)
+def test_brief_from_a_point_names_a_branch_with_commits(
+    repo: Path, tmp_path: Path, start: list[str]
+) -> None:
+    """A start point does not change why nothing is counted: the branch read has no commits."""
+    code, stderr = _run(repo, ["brief", *start], tmp_path)
+
+    assert code == ExitCode.NEGATIVE, stderr
+    assert "The current branch 'fresh' has no commits yet; other branches do." in stderr
+    assert "No commits since" not in stderr
+
+
+def test_brief_from_a_revision_that_names_nothing_cannot_run(repo: Path, tmp_path: Path) -> None:
+    """The start point is checked first: a typo is exit 2, not a negative answer."""
+    code, stderr = _run(repo, ["brief", "--from", "nosuch"], tmp_path)
+
+    assert code == ExitCode.CANNOT_RUN, stderr
+    assert "'nosuch' does not name a commit" in stderr

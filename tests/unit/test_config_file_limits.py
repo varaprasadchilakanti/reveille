@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from reveille.adapters.git_reader import RepositoryError, _checked
-from reveille.config import ConfigurationError, load_config_from_toml
+from reveille.config import ConfigurationError, load_config_from_toml, read_config_file
 
 pytestmark = pytest.mark.unit
 
@@ -109,3 +109,50 @@ def test_a_weight_error_is_one_plain_sentence(tmp_path: Path, weights: str, says
     message = str(raised.value)
     assert says in message, message
     assert "pydantic" not in message and "input_value" not in message and "\n" not in message
+
+
+@pytest.mark.parametrize("follow_links", [True, False], ids=["--config", "found"])
+def test_a_directory_is_refused_in_a_sentence(tmp_path: Path, follow_links: bool) -> None:
+    """The sentence names the path, as for a named pipe."""
+    directory = tmp_path / "reveille.toml"
+    directory.mkdir()
+
+    with pytest.raises(ConfigurationError) as raised:
+        read_config_file(directory, follow_links=follow_links)
+
+    assert str(raised.value) == (
+        f"Configuration file '{directory}' is not a regular file (a directory, a named pipe "
+        "or a device), so it is not read."
+    )
+
+
+def test_a_directory_windows_will_not_open_gets_the_same_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows raises on opening a directory, so no descriptor is checked."""
+    directory = tmp_path / "reveille.toml"
+    directory.mkdir()
+
+    def refuse(*_: object, **__: object) -> int:
+        raise PermissionError(13, "Permission denied", str(directory))
+
+    monkeypatch.setattr(os, "open", refuse)
+
+    with pytest.raises(ConfigurationError, match="is not a regular file"):
+        read_config_file(directory)
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs POSIX permissions, not root"
+)
+def test_a_file_in_an_unreadable_directory_is_a_configuration_error(tmp_path: Path) -> None:
+    """Checking for a directory must not itself raise when the path cannot be looked at."""
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    (locked / "reveille.toml").write_text("", encoding="utf-8")
+    locked.chmod(0)
+    try:
+        with pytest.raises(ConfigurationError, match="cannot be read"):
+            read_config_file(locked / "reveille.toml")
+    finally:
+        locked.chmod(0o700)

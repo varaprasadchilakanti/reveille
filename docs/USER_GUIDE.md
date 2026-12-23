@@ -51,8 +51,10 @@ repository root (in a bare repository, the one committed at `HEAD`) resolves add
 canonical identity before aggregation. All four `gitmailmap(5)` forms work, with Git's precedence:
 name and address, then address alone, then name alone. Matching is case-insensitive, and malformed
 lines are skipped silently, as Git does. A `.mailmap` that is a symbolic link is not
-applied, as in Git, and `provenance.mailmap_applied` is then `false`. `reveille init --mailmap`
-writes an annotated template.
+applied, as in Git, and `provenance.mailmap_applied` is then `false`. Only that file is read:
+any other mailmap that Git's `mailmap.file` or `mailmap.blob` setting names is not, so grouping
+can differ from `git shortlog`. A command that reads history then warns once, naming the setting.
+`reveille init --mailmap` writes an annotated template.
 
 GitHub noreply addresses fold on the account number, which survives a username change:
 `12345678+old@...` and `12345678+new@...` are one contributor, shown under the newer username. A
@@ -495,7 +497,7 @@ branch on these.
 |---|---|---|
 | `0` | Success | The command ran and its answer is affirmative. |
 | `1` | Negative answer | Reveille ran correctly and the state does not satisfy the request: the analysis window has no commits, the repository has none, `brief` finds none since its starting point, no commit changed the path given to `who-changed`, or `repos` finds no repository. |
-| `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, and a SHA-256 repository), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
+| `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, a SHA-256 repository, and every repository while `GIT_CONFIG` is set in the environment), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
 
 When the program reading standard output closes it early, as `| head` does, the command stops and
 exits `0`. The output is cut short, not wrong.

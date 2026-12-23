@@ -338,8 +338,20 @@ class _StderrHandler(logging.StreamHandler):  # type: ignore[type-arg]
     def stream(self, _value: object) -> None:
         """Ignore assignment; the stream is always the current `sys.stderr`."""
 
+    #: Messages logged with `extra={"once": True}` already written this run.
+    written_once: ClassVar[set[str]] = set()
+
     def emit(self, record: logging.LogRecord) -> None:
-        """Write the record, on a line of its own if the progress line is open."""
+        """Write the record, on a line of its own if the progress line is open.
+
+        A record marked `once` (a setting that applies to every repository read) is
+        written the first time its message comes in a run, and not again.
+        """
+        if getattr(record, "once", False):
+            message = record.getMessage()
+            if message in _StderrHandler.written_once:
+                return
+            _StderrHandler.written_once.add(message)
         if _StageSpinner.line_open:
             _StageSpinner.line_open = False
             self.stream.write("\n")
@@ -357,6 +369,7 @@ def _configure_logging(verbose: bool) -> None:
     nobody) shows without `--verbose`.
     """
     level = logging.DEBUG if verbose else logging.WARNING
+    _StderrHandler.written_once.clear()  # once a run, not once a process
     package_logger = logging.getLogger("reveille")
     # A second call must not duplicate every line.
     if any(isinstance(h, _StderrHandler) for h in package_logger.handlers):

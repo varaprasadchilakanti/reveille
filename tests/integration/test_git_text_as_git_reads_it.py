@@ -157,7 +157,7 @@ def test_a_filter_that_leaves_only_unreadable_commits_cannot_run(tmp_path: Path)
 
     assert result.exit_code == ExitCode.CANNOT_RUN
     assert "No commit was counted" in result.stderr
-    assert "Try removing an --exclude-author value." in result.stderr
+    assert "Try removing an author exclusion." in result.stderr
 
 
 def test_an_exclusion_is_not_a_branch(repo: Path) -> None:

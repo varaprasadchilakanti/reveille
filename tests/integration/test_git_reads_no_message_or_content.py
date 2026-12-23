@@ -54,7 +54,15 @@ _PINNED = {
 # added here on purpose. Options ending in `=` take any value.
 _OPTIONS = {
     "cat-file": {"-s", "blob"},
-    "config": {"--file", "--get", "--get-regexp", "--no-includes", "--show-scope", "-z"},
+    "config": {
+        "--file",
+        "--get",
+        "--get-regexp",
+        "--no-includes",
+        "--show-origin",
+        "--show-scope",
+        "-z",
+    },
     "describe": {"--abbrev=", "--tags"},
     "for-each-ref": {"--count=", "--merged="},
     "log": {
@@ -78,6 +86,7 @@ _OPTIONS = {
         "--before=",
         "--count",
         "--full-history",
+        "--max-count=",
         "--merges",
         "--no-merges",
         "--since-as-filter=",

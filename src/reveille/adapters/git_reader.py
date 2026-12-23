@@ -872,9 +872,19 @@ class GitReader:
                     f"'{repo_path}' is a Git repository, but its .git directory "
                     "cannot be read. Check the permissions on it."
                 ) from exc
+            # A location variable can make a healthy repository unreadable, or stop the
+            # search up from a subdirectory; Git's own message does not name it.
+            redirecting = sorted((_REPOSITORY_VARIABLES - {"GIT_INDEX_FILE"}) & os.environ.keys())
+            one = len(redirecting) == 1
+            unset = (
+                f" {' and '.join(redirecting)} {'is' if one else 'are'} set in the environment, "
+                f"which can cause this: unset {'it' if one else 'them'} and run again."
+                if redirecting
+                else ""
+            )
             raise RepositoryError(
                 f"'{repo_path}' is not a valid Git repository. "
-                "Give a directory inside a working tree, or a bare repository."
+                f"Give a directory inside a working tree, or a bare repository.{unset}"
             ) from exc
         except NoSuchPathError as exc:
             raise RepositoryError(f"'{repo_path}' does not exist.") from exc
@@ -912,6 +922,14 @@ class GitReader:
         if opened.strip().splitlines()[-1:] == ["sha256"]:
             raise RepositoryError(
                 f"'{repo_path}' uses SHA-256 object names, which Reveille cannot read yet."
+            )
+        if "GIT_CONFIG" in os.environ:
+            # `git config` then reads that file alone, so each check below that asks it,
+            # from `core.worktree` on, would not see the repository's configuration.
+            raise RepositoryError(
+                "GIT_CONFIG is set in the environment; unset it and run again: `git config` "
+                "then reads only that file, so Reveille cannot check the repository's "
+                "configuration."
             )
         self._refuse_a_working_tree_elsewhere(repo_path)
         self._pin_locations()
@@ -1241,11 +1259,14 @@ class GitReader:
             )
 
         if not commits:
+            # Named by kind, not by option: a filter can come from reveille.toml.
             narrowed = {
-                "widening the date range": since is not None or until is not None,
-                "removing an --exclude-author value": bool(exclude_authors),
-                "removing an --exclude-path value": bool(exclude_paths),
-                "removing an --exclude-commit value": excluded_by_id > 0,
+                "widening the date range": self._a_commit_outside(
+                    walk, since, until, path=path, exclude_paths=exclude_paths
+                ),
+                "removing an author exclusion": bool(exclude_authors),
+                "removing a path exclusion": bool(exclude_paths),
+                "removing a commit exclusion": excluded_by_id > 0,
             }
             raise _nothing_counted(
                 self.commits_unreadable,
@@ -1258,6 +1279,54 @@ class GitReader:
             "read %d commits from %s (%d git log records)", len(commits), rev, record_count
         )
         return _newest_first(commits, log_order)
+
+    def _a_commit_outside(
+        self,
+        walk: str,
+        since: datetime.date | None,
+        until: datetime.date | None,
+        *,
+        path: str | None,
+        exclude_paths: Sequence[str],
+    ) -> bool:
+        """Whether a commit lies before `since` or after `until`, so a wider window could count it.
+
+        The path and path exclusions apply as in the read, empty commits included;
+        author and commit exclusions do not, so a commit found may still be left out
+        by them.
+        """
+        bounds: list[str | None] = []
+        # Git's date options reach only 1970 to 2099 (see `_GIT_FIRST_DAY`); past them
+        # nothing is looked for.
+        if since is not None and since > _GIT_FIRST_DAY:
+            # Git's `--before` includes its instant, so the day before's last second.
+            last = min(since, _GIT_LAST_DAY + datetime.timedelta(days=1))
+            bounds.append(
+                f"--before={(last - datetime.timedelta(days=1)).isoformat()}T23:59:59+00:00"
+            )
+        if until is not None and until < _GIT_LAST_DAY:
+            after = _git_after(until + datetime.timedelta(days=1))
+            flag = "--since-as-filter" if self._supports_since_as_filter() else "--after"
+            bounds.append(None if after is None else f"{flag}={after}")
+        for bound in bounds:
+            window = [] if bound is None else [bound]
+            _, args, _ = _build_log_args(
+                walk, None, None, line_counts=False, path=path, exclude_paths=exclude_paths
+            )
+            if str(self._git().rev_list("--max-count=1", *window, *args)).strip():
+                return True
+            if exclude_paths and path is None and self._an_empty_commit(walk, window):
+                return True
+        return False
+
+    def _an_empty_commit(self, walk: str, window: list[str]) -> bool:
+        """Whether a commit in `window` changed no file; a path exclusion hides one from Git."""
+        _, every_args, _ = _build_log_args(walk, None, None, line_counts=False)
+        every = set(str(self._git().rev_list(*window, *every_args)).split())
+        if not every:
+            return False
+        touching = str(self._git().rev_list("--full-history", *window, *every_args, ":(top)"))
+        return bool(every - set(touching.split()))
 
     def aggregate_contributor_stats(
         self,
@@ -1406,7 +1475,9 @@ class GitReader:
         """
         try:
             out = str(
-                self._git().rev_list("-1", "--end-of-options", rev, "--", f":(top,literal){path}")
+                self._git().rev_list(
+                    "-1", "--full-history", "--end-of-options", rev, "--", f":(top,literal){path}"
+                )
             )
         except GitCommandError:
             return None
@@ -2812,6 +2883,52 @@ class GitReader:
             return None
         return bytes(raw).decode("utf-8", errors="replace")
 
+    def _note_other_mailmaps(self) -> None:
+        """Warn, once a run, when Git's configuration names a mailmap Reveille does not read.
+
+        Git also applies `mailmap.file` and `mailmap.blob`; Reveille reads only the
+        repository's own `.mailmap`, so its grouping can differ from `git shortlog`.
+        A value naming that same file, or in a bare repository the blob Git reads
+        there by default, is not warned of.
+        """
+        try:
+            out = str(
+                self._git().config("--show-origin", "-z", "--get-regexp", r"^mailmap\.(file|blob)$")
+            )
+        except GitCommandError:  # 1: neither is set; otherwise Git cannot say, so nothing is
+            return
+        # Records alternate origin, then key and value. `_git()` pins both keys empty on
+        # the command line, last; a value from the environment (GIT_CONFIG_PARAMETERS,
+        # GIT_CONFIG_COUNT) has that origin too, so only an empty one there is skipped.
+        fields = out.split("\0")
+        values: dict[str, str] = {}
+        for origin, entry in zip(fields[0::2], fields[1::2], strict=False):
+            key, _, value = entry.partition("\n")
+            if key and (origin != "command line:" or value):
+                values[key] = value  # the last one is the one Git uses
+        keys = sorted(key for key, value in values.items() if value and not self._reads(key, value))
+        if keys:
+            _logger.warning(
+                "%s %s set in Git's configuration and not read: Reveille applies only the "
+                "repository's .mailmap, so it can group authors differently from `git shortlog`.",
+                " and ".join(keys),
+                "is" if len(keys) == 1 else "are",
+                extra={"once": True},
+            )
+
+    def _reads(self, key: str, value: str) -> bool:
+        """Whether a `mailmap.file` or `mailmap.blob` value names the `.mailmap` read anyway."""
+        if key == "mailmap.blob":
+            return self._repo.bare and value == "HEAD:.mailmap"
+        # Git reads a relative path from the top of the working tree; a bare
+        # repository has no working `.mailmap` for one to name.
+        named = Path(os.path.expanduser(value))
+        if not named.is_absolute():
+            if self._repo.bare:
+                return False
+            named = self._repo_path / named
+        return Path(os.path.normpath(named)) == self._repo_path / ".mailmap"
+
     def _read_mailmap(self) -> _Mailmap:
         """Read and parse the repository's `.mailmap` (all four gitmailmap(5) forms).
 
@@ -2820,6 +2937,7 @@ class GitReader:
         Returns:
             The parsed lookup tables; empty if there is no readable file.
         """
+        self._note_other_mailmaps()
         text = self._committed_mailmap() if self._repo.bare else self._working_mailmap()
         if text is None:
             return _Mailmap()

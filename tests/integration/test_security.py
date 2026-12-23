@@ -274,8 +274,6 @@ class TestCsvFormulaInjection:
             "@SUM(1+1)*cmd",
             "-2+3+cmd",
             "\tsneaky",
-            "\r=1+1",
-            "\n=1+1",
             "\uff1d1+1",
             "\uff0b1+1",
             "\uff0d1+1",
@@ -292,6 +290,21 @@ class TestCsvFormulaInjection:
 
         assert rows, "no rows written"
         assert rows[0]["name"].startswith("'")
+
+    @pytest.mark.parametrize(
+        ("payload", "cell"), [("\r=1+1", "\\u000d=1+1"), ("\n=1+1", "\\u000a=1+1")]
+    )
+    def test_a_line_break_before_a_formula_is_written_as_text(
+        self, payload: str, cell: str, tmp_path: Path
+    ) -> None:
+        """Escaped, the cell opens with a backslash, which no spreadsheet reads as a formula."""
+        out = tmp_path / "r.csv"
+        Renderer().render_csv(_report_with_name(payload), out)
+
+        with out.open(encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+
+        assert rows[0]["name"] == cell
 
     def test_an_ordinary_name_is_left_alone(self, tmp_path: Path) -> None:
         """The mitigation must not corrupt normal data."""

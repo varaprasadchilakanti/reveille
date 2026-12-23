@@ -23,7 +23,6 @@ import itertools
 import json
 import math
 import re
-import shlex
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from html import unescape
@@ -1885,7 +1884,7 @@ def _build_hotspot_chart(files: list[FileStats]) -> str:
     if not ranked:
         return "null"
 
-    paths = [_sanitise_chart_label(f.path) for f in reversed(ranked)]
+    paths = [_path_chart_label(f.path) for f in reversed(ranked)]
     churn = [f.lines_changed for f in reversed(ranked)]
     commits = [f.commits for f in reversed(ranked)]
 
@@ -1963,8 +1962,8 @@ def _build_extension_chart(files: list[FileStats]) -> str:
     if not breakdown:
         return "null"
 
-    # An extension is untrusted text (see `_sanitise_chart_label`).
-    labels = [_sanitise_chart_label(label) for label, _ in breakdown]
+    # An extension is untrusted text from a path (see `_path_chart_label`).
+    labels = [_path_chart_label(label) for label, _ in breakdown]
     values = [value for _, value in breakdown]
 
     fig = go.Figure(
@@ -2097,14 +2096,19 @@ def _assert_not_symlink(output_path: Path) -> None:
         )
 
 
+#: CR and line feed in a CSV cell, written as the cell writes other controls.
+_CSV_LINE_BREAKS = {0x0A: "\\u000a", 0x0D: "\\u000d"}
+
+
 def _neutralise_csv_cell(value: str) -> str:
     r"""Stop a free-text cell from repository metadata being read as a spreadsheet formula.
 
     Names and addresses are attacker-controlled; a leading apostrophe makes a
     spreadsheet treat the cell as text. Control, direction and invisible
-    characters become escapes, as in the HTML report.
+    characters become escapes, as in the HTML report, and so do CR and line feed,
+    so each row is one line.
     """
-    value = value.translate(_UNSHOWABLE)
+    value = value.translate(_UNSHOWABLE).translate(_CSV_LINE_BREAKS)
     if value.startswith(_CSV_FORMULA_PREFIXES):
         return "'" + value
     return value
@@ -2170,6 +2174,23 @@ def _sanitise_chart_label(value: str) -> str:
     """
     value = value.replace("\x00", "").translate({**_DIRECTION_CONTROLS, **_INVISIBLE}).strip()
     return value.translate(_PLOTLY_TEXT)
+
+
+def _path_chart_label(path: str) -> str:
+    r"""Return a path as a chart label that shows it as it is.
+
+    Plotly merges equal labels, so two paths must never share one. A backslash
+    is doubled, then a tab, CR or line feed is written `\t`, `\r` or `\n`, and
+    other controls and direction or invisible characters as escapes. A path with
+    a space at either end, which a browser hides, or that starts with `'` is
+    wrapped in single quotes. Markup is written as text (`_sanitise_chart_label`).
+    """
+    shown = path.replace("\\", "\\\\")
+    shown = shown.replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+    shown = shown.translate(_UNSHOWABLE)
+    if shown != shown.strip() or shown.startswith("'"):
+        shown = f"'{shown}'"
+    return shown.translate(_PLOTLY_TEXT)
 
 
 def _aggregate_pie_data(
@@ -2390,8 +2411,16 @@ def _state_document(
 
 
 def _checked_out(worktree: Worktree) -> str:
-    """What a worktree has checked out: its branch, `detached`, or `bare`."""
-    return "bare" if worktree.bare else worktree.branch or "detached"
+    """What a worktree has checked out (its branch, `detached` or `bare`), then its flags.
+
+    `locked` and `prunable` are Git's words, as JSON carries them: `git worktree prune`
+    removes a prunable entry and keeps a locked one.
+    """
+    shown = "bare" if worktree.bare else worktree.branch or "detached"
+    flags = [
+        flag for flag, on in (("locked", worktree.locked), ("prunable", worktree.prunable)) if on
+    ]
+    return f"({shown})" + (f" {' and '.join(flags)}" if flags else "")
 
 
 def _other_worktrees(state: RepositoryState) -> tuple[list[Worktree], str]:
@@ -2428,7 +2457,7 @@ def _state_lines(
     lines.extend(_working_tree_lines(state, limit))
     extra = ["1 stash" if state.stashes == 1 else f"{state.stashes:,} stashes"]
     worktrees, called = _other_worktrees(state)
-    others = [f"{w.path} ({_checked_out(w)})" for w in worktrees]
+    others = [f"{w.path} {_checked_out(w)}" for w in worktrees]
     if others:
         extra.append(f"{_counted(len(others), called)}: {_listed(others, limit)}")
     lines.append("; ".join(extra) + ".")
@@ -2554,7 +2583,7 @@ def _next_brief(tip: str, until: datetime.date | None, carried: Sequence[str] = 
         start = f"--from {tip[:12]}"
     else:
         start = f"--since {(until + datetime.timedelta(days=1)).isoformat()}"
-    return " ".join(["reveille brief", start, *(shlex.quote(option) for option in carried)])
+    return " ".join(["reveille brief", start, *(shell_word(option) for option in carried)])
 
 
 def _brief_markdown(
@@ -2624,7 +2653,7 @@ def _state_markdown(state: RepositoryState, name: str, history_replaced: bool, l
             lines.append(f"  - {label}: {_md_listed(items, limit)}")
     lines.append(f"- **Stashes:** {state.stashes:,}")
     worktrees, called = _other_worktrees(state)
-    others = [f"{w.path} ({_checked_out(w)})" for w in worktrees]
+    others = [f"{w.path} {_checked_out(w)}" for w in worktrees]
     if others:
         lines.append(f"- **{called.capitalize()}s:** {_md_listed(others, limit)}")
     lines.append(

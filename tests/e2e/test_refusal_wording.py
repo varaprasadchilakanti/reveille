@@ -144,11 +144,12 @@ def test_a_refused_output_in_a_good_repository_is_still_named(repo: Path) -> Non
 @pytest.mark.parametrize(
     ("flags", "hint"),
     [
-        (["--exclude-path", "a.txt"], "Try removing an --exclude-path value."),
-        (["--exclude-author", "a@e.test"], "Try removing an --exclude-author value."),
+        (["--exclude-path", "a.txt"], "Try removing a path exclusion."),
+        (["--exclude-author", "a@e.test"], "Try removing an author exclusion."),
+        (["--since", "2001-01-01", "--until", "2001-02-01"], "Try widening the date range."),
         (
             ["--since", "2001-01-01", "--until", "2001-02-01", "--exclude-path", "a.txt"],
-            "Try widening the date range or removing an --exclude-path value.",
+            "Try removing a path exclusion.",
         ),
     ],
 )
