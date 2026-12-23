@@ -800,8 +800,9 @@ def _accumulate_file_totals(
 def _without_credentials(url: str) -> str:
     """Remove a password or token from a remote URL, which the report prints.
 
-    HTTP(S) drops the whole user part (a token may be the user name); other
-    schemes keep the login. Query and fragment go; a `helper::` prefix is kept,
+    HTTP(S), including a scheme that ends in it (`persistent-https`, `git+https`),
+    drops the whole user part (a token may be the user name); other schemes keep
+    the login. Query and fragment go; a `helper::` prefix is kept,
     the scheme after it decides. Not `urlsplit`: it raises on URLs Git accepts.
 
     Args:
@@ -834,7 +835,8 @@ def _without_credentials(url: str) -> str:
     path = path.split("#", 1)[0].split("?", 1)[0]
     authority = f"{userinfo}{at}{host}"
     if at:
-        if scheme.rpartition("::")[2].lower() in ("http", "https"):
+        # The scheme's last word: `persistent-https` and `git+https` are HTTPS.
+        if re.split(r"[+-]", scheme.rpartition("::")[2].lower())[-1] in ("http", "https"):
             authority = host
         else:
             authority = f"{userinfo.partition(':')[0]}@{host}"
@@ -2197,11 +2199,13 @@ class GitReader:
             The state.
 
         Raises:
-            RepositoryError: If Git fails, as with a corrupt index or a lock.
+            RepositoryError: If Git fails, as with a corrupt index or a lock, or
+                HEAD names a commit that is missing.
         """
         try:
             return self._read_state()
         except GitCommandError as exc:
+            self.head_is_born()  # raises the damaged-repository error when HEAD is
             raise RepositoryError(
                 f"Git could not read the repository's state: {_git_error(exc)}"
             ) from exc

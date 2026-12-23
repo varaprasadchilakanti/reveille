@@ -47,6 +47,7 @@ def damaged(tmp_path: Path) -> Path:
         ["who-changed", "a.py"],
         ["changed-with", "a.py"],
         ["validate"],
+        ["state"],
     ],
     ids=lambda command: command[0],
 )

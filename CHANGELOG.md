@@ -44,6 +44,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `state` on a repository whose HEAD names a missing commit gave Git's line; it now says the
+  repository is damaged, as the other commands do.
+- `persistent-https://` and `git+https://` remote URLs kept their user part, which can be a token,
+  in the report; like `https://`, they now drop it.
 - A named pipe at `.git/commondir`, as a copied or unpacked repository can hold, made `generate`,
   `init`, `repos`, `who-changed` and `changed-with` wait for ever, past the 300-second limit. It is
   now read without waiting: `generate` exits 2 naming the file, and `repos` reports the row as not
