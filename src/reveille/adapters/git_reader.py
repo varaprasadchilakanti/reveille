@@ -923,6 +923,14 @@ class GitReader:
             raise RepositoryError(
                 f"'{repo_path}' uses SHA-256 object names, which Reveille cannot read yet."
             )
+        if "GIT_CONFIG" in os.environ:
+            # `git config` then reads that file alone, so each check below that asks it,
+            # from `core.worktree` on, would not see the repository's configuration.
+            raise RepositoryError(
+                "GIT_CONFIG is set in the environment; unset it and run again: `git config` "
+                "then reads only that file, so Reveille cannot check the repository's "
+                "configuration."
+            )
         self._refuse_a_working_tree_elsewhere(repo_path)
         self._pin_locations()
         if _is_partial_clone(self._repo) or self._promisor_in_any_scope():
