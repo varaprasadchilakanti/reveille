@@ -1493,7 +1493,8 @@ class GitReader:
         as empty.
 
         Raises:
-            RepositoryError: If HEAD exists but names no commit Git can read.
+            RepositoryError: If HEAD exists but names no commit Git can read, or the
+                branch it names has a reference Git cannot read.
         """
         try:
             self._git().rev_parse("--quiet", "--verify", "--end-of-options", "HEAD^{commit}")
@@ -1504,11 +1505,22 @@ class GitReader:
         try:
             self._git().rev_parse("--quiet", "--verify", "--end-of-options", "HEAD")
         except GitCommandError:
-            return False  # no such ref: unborn
-        raise RepositoryError(
-            f"HEAD in '{self._repo_path}' names an object that is missing or is not a "
-            "commit, so the repository is damaged. Run `git fsck` to see what is wrong."
-        )
+            pass
+        else:
+            raise RepositoryError(
+                f"HEAD in '{self._repo_path}' names an object that is missing or is not a "
+                "commit, so the repository is damaged. Run `git fsck` to see what is wrong."
+            )
+        try:
+            # Names an unborn HEAD's branch; fails when that branch's reference holds
+            # something Git cannot read, loose or in packed-refs.
+            self._git().symbolic_ref("--quiet", "HEAD")
+        except GitCommandError as exc:
+            raise RepositoryError(
+                f"The current branch in '{self._repo_path}' has a reference Git cannot read, "
+                "so the repository is damaged. Run `git fsck` to see what is wrong."
+            ) from exc
+        return False
 
     def ever_changed(self, path: str, rev: str) -> bool | None:
         """Return whether any commit reachable from `rev` changed a path, or None if unknown.
@@ -2270,6 +2282,8 @@ class GitReader:
                 status.branch = str(self._git().symbolic_ref("--short", "HEAD")).strip()
             except GitCommandError:
                 status.branch = None
+        if status.head is None:
+            self.head_is_born()  # an unreadable branch reference reads as unborn above
         head_time = self._commit_time(status.head) if status.head else None
         tips = self._branch_tips()
         tag, since_tag = self._latest_tag(status.head)

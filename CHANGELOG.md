@@ -46,6 +46,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A current branch whose reference Git cannot read, loose or in `packed-refs`, read as a repository
+  with no commits (exit 1, and `state` exit 0). Each command now exits 2 and says the repository
+  is damaged, and `repos` lists it as not read. A branch with no commits yet is unchanged.
 - A named pipe or device at `info/sparse-checkout`, `info/exclude`, `info/attributes` or an
   operation's file (`BISECT_START`, `BISECT_LOG`, `CHERRY_PICK_HEAD`, `rebase-merge/head-name`)
   made Git wait until Reveille's time limit, up to 300 seconds. It is now refused at once (exit 2),
