@@ -36,6 +36,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Changed
 
+- The report's fourth series colour is `#A34A84`, a purple, in place of `#8E5572`, whose low
+  chroma could read as grey beside the neutral "Other" slice. The palette test now holds every
+  series to a chroma floor.
 - The README leads with when Reveille helps, its privacy and security properties, and what an agent
   receives, before what it is not.
 

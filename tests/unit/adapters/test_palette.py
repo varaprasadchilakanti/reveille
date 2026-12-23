@@ -48,6 +48,10 @@ _DICHROMAT_FLOOR = 6.0
 #: WCAG 2.1 minimum for a graphical object that conveys information.
 _GRAPHICAL_CONTRAST = 3.0
 
+#: OKLab chroma (x100) below which a series hue reads as grey, beside the neutral
+#: "Other" slice and the reference lines, which carry no hue.
+_SERIES_CHROMA_FLOOR = 10.0
+
 
 def _to_linear(value: float) -> float:
     """Convert one sRGB channel to linear light."""
@@ -186,6 +190,12 @@ class TestEverySeriesIsLegibleOnBothSurfaces:
         assert ratio >= _GRAPHICAL_CONTRAST, (
             f"{colour} is {ratio:.2f}:1 on the {theme} plot surface, below the "
             f"{_GRAPHICAL_CONTRAST}:1 WCAG 2.1 requires of a graphical object"
+        )
+
+    @pytest.mark.parametrize("colour", _CATEGORICAL_PALETTE)
+    def test_series_is_not_read_as_grey(self, colour: str) -> None:
+        assert chroma(colour) >= _SERIES_CHROMA_FLOOR, (
+            f"{colour} has chroma {chroma(colour):.1f}, below {_SERIES_CHROMA_FLOOR}: it reads as grey"
         )
 
     @pytest.mark.parametrize(

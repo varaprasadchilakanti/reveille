@@ -76,12 +76,12 @@ _OTHER_LABEL: str = "Other Contributors"
 
 # Identity colours, one per contributor in fixed order, on both themes. Four is
 # the measured ceiling for >= 3:1 on both plot surfaces, >= 15 OKLab dE apart in
-# normal vision and >= 6 under simulated CVD (test_palette.py).
+# normal vision, >= 6 under simulated CVD and chroma >= 10 (test_palette.py).
 _CATEGORICAL_PALETTE: list[str] = [
     "#0072B2",  # blue
     "#D55E00",  # vermillion
     "#009E73",  # bluish green
-    "#8E5572",  # muted plum
+    "#A34A84",  # purple
 ]
 
 # Not cycled: a shared colour would say two people are one. Charts cap series instead.
