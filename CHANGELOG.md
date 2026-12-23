@@ -32,9 +32,9 @@ before 0.8.0 predate the convention and are left as they were released.
   included.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
   in `generate`, `repository.exclude_authors_count`, `repository.exclude_commits` and
-  `repository.commits_excluded_by_id` in `summary`, `repository.exclude_authors_count`
-  and `repository.exclude_paths` in `brief`, and the `changed-with`
-  document. Every 1.3 field is unchanged.
+  `repository.commits_excluded_by_id` in `summary`, `repository.exclude_authors_count` and
+  `repository.exclude_paths` in `brief`, and the `changed-with` document. Every 1.3 field is
+  unchanged.
 
 ### Changed
 
@@ -46,9 +46,6 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
-- A `brief` with `--exclude-author` or `--exclude-path` did not say so, and read as one of the whole
-  history once passed on. It now states what it left out: the paths, and the number of author
-  values, never the authors.
 - A named pipe or device at `info/sparse-checkout`, `info/exclude`, `info/attributes` or an
   operation's file (`BISECT_START`, `BISECT_LOG`, `CHERRY_PICK_HEAD`, `rebase-merge/head-name`)
   made Git wait until Reveille's time limit, up to 300 seconds. It is now refused at once (exit 2),
@@ -58,8 +55,6 @@ before 0.8.0 predate the convention and are left as they were released.
   and `reile` commands now load the CLI where a Ctrl-C ends the process by the signal, as later
   in a run; one in the first few hundredths of a second, while Python starts and the package
   loads, still can.
-- `state` on a repository whose HEAD names a missing commit gave Git's line; it now says the
-  repository is damaged, as the other commands do.
 - `persistent-https://` and `git+https://` remote URLs kept their user part, which can be a token,
   in the report; like `https://`, they now drop it.
 - A named pipe at `.git/commondir`, as a copied or unpacked repository can hold, made `generate`,
@@ -71,8 +66,8 @@ before 0.8.0 predate the convention and are left as they were released.
 - `changed-with` on a path inside a nested repository suggested `reveille who-changed`; it now
   suggests `reveille changed-with`.
 - `brief` on a repository whose HEAD names a missing commit exited 1, saying the branch had no
-  commits and to name it with `--branch`. It now exits 2 and says the repository is damaged, as
-  `summary`, `generate` and `validate` do.
+  commits and to name it with `--branch`, and `state` gave Git's line. Both now exit 2 and say the
+  repository is damaged, as `summary`, `generate` and `validate` do.
 - Three Git failures (checking `--exclude-path`, `--exclude-author` and automated addresses)
   printed Git's whole command and output, which could hold author addresses. They now give Git's
   first error line, as other failures do.
@@ -88,6 +83,8 @@ before 0.8.0 predate the convention and are left as they were released.
 - `summary` did not say that `--exclude-author` had left commits out, so a summary passed on read
   as one of the whole history. Its text and Markdown now say how many values were given, and the
   JSON has `repository.exclude_authors_count`; as in `generate`, the values are not written.
+- `brief` with `--exclude-author` or `--exclude-path` did not say so either. It now states what it
+  left out: the paths, and the number of author values, never the authors.
 - `changed-with` could miss the end of a commit where Git's output was read in two pieces, so on a
   history over about 64 KiB of names it counted fewer commits and listed parts of its own output
   as paths. It now reads each commit whole.
