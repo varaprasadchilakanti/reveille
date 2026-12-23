@@ -422,6 +422,7 @@
     "repository.commits_dated_after_window",
     "repository.commits_excluded_by_id",
     "repository.commits_unreadable",
+    "repository.exclude_authors_count",
     "repository.exclude_commits",
     "repository.exclude_paths",
     "repository.graft_file_not_followed",

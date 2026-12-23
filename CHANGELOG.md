@@ -30,8 +30,8 @@ before 0.8.0 predate the convention and are left as they were released.
   shallow clone's oldest commit, are left out and counted. It takes the filters of `summary`, `--exclude-path` and `--exclude-commit`
   included.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
-  in `generate`, `repository.exclude_commits` and `repository.commits_excluded_by_id` in
-  `summary`, and the `changed-with` document. Every 1.3 field is unchanged.
+  in `generate`, `repository.exclude_authors_count`, `repository.exclude_commits` and
+  `repository.commits_excluded_by_id` in `summary`, and the `changed-with` document. Every 1.3 field is unchanged.
 
 ### Changed
 
@@ -40,6 +40,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `summary` did not say that `--exclude-author` had left commits out, so a summary passed on read
+  as one of the whole history. Its text and Markdown now say how many values were given, and the
+  JSON has `repository.exclude_authors_count`; as in `generate`, the values are not written.
 - `changed-with` said "No other file changed in the same commits" when every commit was left out
   (each changed more than 50 files, or was a shallow clone's oldest). It now says no commit was
   counted, with `git fetch --unshallow` or a wider window as the remedy.

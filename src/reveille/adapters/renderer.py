@@ -520,6 +520,7 @@ class Renderer:
                 "merge_commits_excluded": data.provenance.merge_commits_excluded,
                 "replace_refs_not_followed": data.provenance.replace_refs_not_followed,
                 "graft_file_not_followed": data.provenance.graft_file_not_followed,
+                "exclude_authors_count": data.provenance.exclude_authors_count,
                 "exclude_paths": list(data.provenance.exclude_paths),
                 "exclude_commits": list(data.provenance.exclude_commits),
                 "commits_excluded_by_id": data.provenance.commits_excluded_by_id,
@@ -582,6 +583,8 @@ class Renderer:
                 if merges == 1
                 else f"{merges:,} merge commits are not counted."
             )
+        if repo["exclude_authors_count"]:
+            lines.append(_authors_excluded(repo))
         if repo["exclude_paths"]:
             lines.append(f"Not counted, by request: {', '.join(repo['exclude_paths'])}.")
         if repo["exclude_commits"]:
@@ -1412,6 +1415,12 @@ def _brief_from(tag: str) -> str:
 def _counted(n: int, singular: str) -> str:
     """Return "1 thing" or "N things"."""
     return f"{n:,} {singular}" if n == 1 else f"{n:,} {singular}s"
+
+
+def _authors_excluded(repo: dict[str, Any]) -> str:
+    """Say that commits of authors were left out, by count: the values name people (ADR 0021)."""
+    n = repo["exclude_authors_count"]
+    return f"Not counted, by request: the commits of {_counted(n, '--exclude-author value')}."
 
 
 def _commits_excluded_by_id(repo: dict[str, Any]) -> str:
@@ -2661,6 +2670,7 @@ def _summary_markdown(document: dict[str, Any]) -> str:
         f"- **Gini:** {measures['gini_coefficient']:.2f}; longest quiet run "
         f"{_counted(measures['longest_quiet_run_days'], 'day')}",
         *(f"- {finding['headline']}" for finding in document["findings"]),
+        *([f"- {_authors_excluded(repo)}"] if repo["exclude_authors_count"] else []),
         *(
             [f"- **Not counted, by request:** {', '.join(_md(p) for p in repo['exclude_paths'])}"]
             if repo["exclude_paths"]

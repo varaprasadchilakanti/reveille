@@ -276,3 +276,21 @@ def test_spacing_and_unicode_form_do_not_let_a_person_back_in(tmp_path: Path, va
 
     assert result.exit_code == ExitCode.SUCCESS, result.stderr
     assert "jose@e.test" not in result.stdout
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("output_format", ["text", "markdown", "json"])
+def test_summary_says_authors_were_left_out_without_naming_them(
+    repo: Path, output_format: str
+) -> None:
+    """A forwarded summary must not pass for one of the whole history (ADR 0021)."""
+    code, out, err = _run(
+        "summary", "--repo", str(repo), "--exclude-author", "Ana", "--format", output_format
+    )
+    assert code == ExitCode.SUCCESS, err
+
+    if output_format == "json":
+        assert json.loads(out)["repository"]["exclude_authors_count"] == 1
+    else:
+        assert "the commits of 1 --exclude-author value" in out
+    assert "Ana" not in out
