@@ -21,9 +21,14 @@ before 0.8.0 predate the convention and are left as they were released.
   as it is. IDs must be full; anything else exits 2. `generate` and `summary` accept both, and
   `reveille.toml` takes `[filters] exclude_commits`. The summary and the report header say how
   many listed commits were left out.
+- `reveille changed-with <path>` lists the files that changed in the same commits as a file or
+  directory, most shared commits first, each with the latest shared commit, as text or JSON. It
+  names no one and reads names only, no content. Commits that changed more than 50 files, and a
+  shallow clone's oldest commit, are left out and counted. It takes the filters of `summary`, `--exclude-path` and `--exclude-commit`
+  included.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
-  in `generate`, and `repository.exclude_commits` and `repository.commits_excluded_by_id` in
-  `summary`. Every 1.3 field is unchanged.
+  in `generate`, `repository.exclude_commits` and `repository.commits_excluded_by_id` in
+  `summary`, and the `changed-with` document. Every 1.3 field is unchanged.
 
 ### Changed
 
@@ -32,6 +37,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- With `--hide-emails`, the warning that an `--exclude-author` value matched more than one address
+  listed those addresses on stderr, where a CI log keeps them. It now gives their number.
+- `brief`'s text and Markdown repeated each `--exclude-author` value in the `Next:` command, so
+  a brief passed on showed whom was left out. With `--exclude-author` given, no `Next:` command is
+  printed; the JSON's `analysed_commit` is still the `--from` for the next brief.
 - The hotspot and file-type charts showed ` lead`, `lead` and `lead ` as one bar, and a tab or
   line break in a path as a space. Each path is now its own bar: a backslash is doubled, a tab,
   carriage return or line feed is written `\t`, `\r` or `\n`, and a path with a space at either

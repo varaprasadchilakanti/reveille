@@ -67,6 +67,7 @@ _LEFT_EMPTY = {
         "operation_in_progress",  # a string
     },
     "who-changed": set(),
+    "changed-with": set(),
     "repos": {"repositories[].reason", "repositories[].worktree_of"},  # strings
     "capabilities": set(),
 }
@@ -176,6 +177,7 @@ def _documents(root: Path) -> dict[str, dict[str, Any]]:
         "brief": ["brief", "--repo", str(repo), "--from", first, "--format", "json"],
         "state": ["state", "--repo", str(repo), "--format", "json"],
         "who-changed": ["who-changed", "src/a.py", "--repo", str(repo), "--format", "json"],
+        "changed-with": ["changed-with", "src/a.py", "--repo", str(repo), "--format", "json"],
         "repos": ["repos", str(root), "--format", "json"],
         "capabilities": ["capabilities", "--format", "json"],
     }

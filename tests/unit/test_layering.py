@@ -203,7 +203,7 @@ class TestDependencyRule:
 
 @pytest.mark.unit
 def test_cli_opens_the_git_reader_only_in_the_functions_architecture_names() -> None:
-    """docs/ARCHITECTURE.md: `cli.py` imports `adapters/git_reader.py` inside four functions."""
+    """docs/ARCHITECTURE.md: `cli.py` imports `adapters/git_reader.py` inside five functions."""
     import ast
 
     tree = ast.parse((_SOURCE_ROOT / "cli.py").read_text(encoding="utf-8"))
@@ -225,5 +225,6 @@ def test_cli_opens_the_git_reader_only_in_the_functions_architecture_names() -> 
         "_root",
         "_refuse_a_repository_that_cannot_be_read",
         "who_changed",
+        "changed_with",
         "validate",
     }

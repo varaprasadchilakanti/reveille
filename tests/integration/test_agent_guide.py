@@ -63,7 +63,15 @@ def _commands() -> list[str]:
 def test_the_guide_names_the_commands_it_should() -> None:
     names = {shlex.split(command)[1] for command in _commands()}
 
-    assert names == {"state", "brief", "who-changed", "summary", "capabilities", "repos"}
+    assert names == {
+        "state",
+        "brief",
+        "who-changed",
+        "changed-with",
+        "summary",
+        "capabilities",
+        "repos",
+    }
 
 
 def test_every_command_in_the_guide_runs(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

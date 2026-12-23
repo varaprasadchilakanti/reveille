@@ -69,7 +69,7 @@ def _next(output: str) -> list[str]:
 
 @pytest.mark.parametrize("output_format", ["text", "markdown"])
 def test_the_next_brief_runs_where_the_first_did(layout: Path, output_format: str) -> None:
-    asked = ["--since", "2026-08-01", "--branch", "feature", "--exclude-author", "Ana"]
+    asked = ["--since", "2026-08-01", "--branch", "feature", "--exclude-path", "nothing-here"]
     first = CliRunner().invoke(
         app, ["brief", "--repo", "my repo", *asked, "--format", output_format]
     )
@@ -79,12 +79,28 @@ def test_the_next_brief_runs_where_the_first_did(layout: Path, output_format: st
     assert following[:2] == ["brief", "--from"]
     assert following[following.index("--repo") + 1] == "my repo"
     assert following[following.index("--branch") + 1] == "feature"
-    assert following[following.index("--exclude-author") + 1] == "Ana"
+    assert following[following.index("--exclude-path") + 1] == "nothing-here"
 
     _commit(layout, "Cy", None, "2026-09-03")  # on main: the next brief must not see it
     second = CliRunner().invoke(app, [*following, "--format", "json"])
     assert second.exit_code == ExitCode.NEGATIVE, second.stdout
     assert "No commits" in second.stderr or "no commits" in second.stderr.lower()
+
+
+@pytest.mark.parametrize("output_format", ["text", "markdown"])
+def test_no_next_brief_repeats_whom_was_excluded(layout: Path, output_format: str) -> None:
+    """A pasted brief would show whom was left out; the JSON never carried it either."""
+    first = CliRunner().invoke(
+        app,
+        [
+            *("brief", "--repo", "my repo", "--since", "2026-08-01", "--branch", "feature"),
+            *("--exclude-author", "Ana", "--format", output_format),
+        ],
+    )
+    assert first.exit_code == ExitCode.SUCCESS, first.stderr
+
+    assert "Ana" not in first.stdout
+    assert "Next:" not in first.stdout
 
 
 def test_a_brief_from_here_suggests_no_options(

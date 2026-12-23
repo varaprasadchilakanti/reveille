@@ -32,6 +32,8 @@ own, never changes Git data, and prints bounded JSON. It excludes merge commits 
   after.
 - Whom to ask about a file or directory before changing it:
   `reveille who-changed <path> --format json`.
+- Which other files usually change with it, to check before finishing an edit:
+  `reveille changed-with <path> --format json`. Past co-change, not a dependency.
 - An overview that names no one: `reveille summary --format json`.
 - Which repositories in a directory are active, quiet or dormant:
   `reveille repos <directory> --format json`.

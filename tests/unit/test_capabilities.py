@@ -73,6 +73,7 @@ class TestDerivedFactsCannotDrift:
             "generate",
             "summary",
             "who-changed",
+            "changed-with",
             "repos",
             "validate",
             "init",
@@ -137,6 +138,7 @@ class TestDerivedFactsCannotDrift:
             ("repos", "--depth"): (1, 3),
             ("repos", "--days"): (1, 3650),
             ("who-changed", "--limit"): (1, None),
+            ("changed-with", "--limit"): (1, None),
         }
 
     def test_a_json_reader_is_told_the_guarantees_are_not_a_warranty(self, document: dict) -> None:

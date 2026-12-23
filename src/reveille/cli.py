@@ -421,7 +421,7 @@ def _file_path(value: str | Path) -> Path:
 
 #: The commands whose stderr is JSON lines under `--format json`.
 _JSON_STDERR_COMMANDS = frozenset(
-    {"summary", "brief", "state", "repos", "who-changed", "capabilities"}
+    {"summary", "brief", "state", "repos", "who-changed", "changed-with", "capabilities"}
 )
 
 
@@ -1630,12 +1630,13 @@ def brief(
     # The suggested next brief repeats what chose the history, as typed, so it runs from here.
     carried = ["--repo", str(repo)] if repo != Path(".") else []
     carried += ["--branch", branch] if branch is not None else []
-    carried += [part for name in exclude_author or [] for part in ("--exclude-author", name)]
     carried += [part for path in exclude_path or [] for part in ("--exclude-path", path)]
     carried += ["--deterministic"] if deterministic else []
+    # Repeating --exclude-author would show whom was left out in a brief that is pasted on.
+    suggested = None if exclude_author else carried
     _run_query(
         lambda notice: brief_text(
-            config, from_revision, output_format, limit, on_notice=notice, carried=carried
+            config, from_revision, output_format, limit, on_notice=notice, carried=suggested
         )
     )
 
@@ -1821,6 +1822,57 @@ def who_changed(
     config = _query_config(repo, since, until, branch, exclude_author, deterministic)
     _run_query(
         lambda notice: who_changed_text(config, relative, output_format, limit, on_notice=notice)
+    )
+
+
+@app.command(name="changed-with")
+def changed_with(
+    path: Annotated[
+        str,
+        typer.Argument(
+            help="A file or directory: relative to the current directory inside the "
+            "repository, else to its root."
+        ),
+    ],
+    repo: _RepoOption = Path("."),
+    since: _SinceOption = None,
+    until: _UntilOption = None,
+    branch: _BranchOption = None,
+    exclude_author: _ExcludeOption = None,
+    exclude_path: _ExcludePathOption = None,
+    exclude_commit: _ExcludeCommitOption = None,
+    exclude_commits_file: _ExcludeCommitsFileOption = None,
+    deterministic: _DeterministicOption = False,
+    output_format: _QueryFormatOption = "text",
+    limit: Annotated[
+        int, typer.Option("--limit", min=1, help="The most files the list shows.")
+    ] = 10,
+    verbose: _VerboseOption = False,
+) -> None:
+    """Say which files changed in the same commits as a file or directory, naming no one."""
+    _configure_logging(verbose)
+    _check_query_format(output_format)
+    from reveille.services.report import changed_with_text
+
+    root = _root(repo)
+    from reveille.adapters.git_reader import GitReader
+
+    try:
+        # Opened first, so a path error does not call a non-repository "the repository".
+        GitReader(root)
+    except ReveilleError as exc:
+        _err(f"Error: {exc}")
+        raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
+    relative = _repository_path(path, root)
+    if relative == ".":
+        _err("Error: give a file or directory inside the repository, not its root.")
+        raise typer.Exit(code=ExitCode.CANNOT_RUN)
+    commits = _excluded_commits(exclude_commit, exclude_commits_file)
+    config = _query_config(
+        repo, since, until, branch, exclude_author, deterministic, exclude_path, commits
+    )
+    _run_query(
+        lambda notice: changed_with_text(config, relative, output_format, limit, on_notice=notice)
     )
 
 

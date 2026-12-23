@@ -610,6 +610,29 @@
     "window.days",
     "window.since",
     "window.until"
+   ],
+   "changed-with": [
+    "analysed_commit",
+    "analysis_since",
+    "analysis_until",
+    "commits",
+    "document",
+    "files",
+    "files.list",
+    "files.list[].commits",
+    "files.list[].last_commit",
+    "files.list[].path",
+    "files.total",
+    "files.truncated",
+    "first_changed",
+    "large_commit_files",
+    "large_commits_left_out",
+    "last_changed",
+    "notice",
+    "path",
+    "reveille_version",
+    "schema_version",
+    "shallow_boundary_left_out"
    ]
   }
  },

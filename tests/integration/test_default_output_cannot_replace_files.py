@@ -121,6 +121,19 @@ def test_a_link_at_the_default_path_is_refused_without_naming_its_target(repo: P
     assert target.read_text(encoding="utf-8") == _OWN
 
 
+def test_a_link_given_as_the_output_is_not_written_through(repo: Path) -> None:
+    """ADR 0037: a write to a link would land on its target, a file the person did not name."""
+    target = repo.parent / "own.txt"
+    target.write_text(_OWN, encoding="utf-8")
+    (repo / "out.html").symlink_to(target)
+
+    result = CliRunner().invoke(app, ["generate", "--quiet", "--output", "out.html"])
+
+    assert result.exit_code == ExitCode.CANNOT_RUN, result.stderr
+    assert "symbolic link" in result.stderr, result.stderr
+    assert target.read_text(encoding="utf-8") == _OWN
+
+
 def test_a_configuration_file_that_sets_only_the_format_keeps_the_default(repo: Path) -> None:
     own = repo / "reveille-report.json"
     own.write_text(_OWN, encoding="utf-8")

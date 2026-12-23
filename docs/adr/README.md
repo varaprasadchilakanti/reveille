@@ -50,7 +50,7 @@ it exists.
 | [0018](0018-replace-refs-are-not-honoured.md) | Reveille reads the objects its hashes name; replace refs are not honoured | Accepted | `test_replace_refs.py` |
 | [0019](0019-how-history-is-read.md) | How history is read: an allowlisted log, and nothing lost without a word | Accepted; partly superseded by 0033 | `test_unreadable_commits.py` |
 | [0020](0020-exclude-author-removes-a-person-by-address.md) | `--exclude-author` removes a person by every address the value reaches | Accepted | `test_exclude_a_person.py` |
-| [0021](0021-what-provenance-records-about-filters-and-time.md) | What provenance records about filters and time | Accepted | `test_provenance.py::test_records_filters_as_stated_parameters` |
+| [0021](0021-what-provenance-records-about-filters-and-time.md) | What provenance records about filters and time | Accepted; values of path and commit exclusions, superseded by 0035 if accepted | `test_provenance.py::test_records_filters_as_stated_parameters` |
 | [0022](0022-a-brief-from-a-point.md) | A brief from a point: `reveille brief --from` | Accepted; partly superseded by 0025 | `test_brief.py` |
 | [0023](0023-noreply-addresses-fold-on-the-account-number.md) | GitHub noreply addresses fold on the account number | Accepted | `test_git_reader.py::test_both_forms_take_the_accounts_address` |
 | [0024](0024-the-state-of-a-repository-now.md) | The state of a repository now: `reveille state` | Accepted | `test_state.py` |
@@ -63,6 +63,11 @@ it exists.
 | [0031](0031-brief-until-starts-at-a-tag-before-it.md) | `brief --until` starts at the latest tag on or before that day | Accepted | `test_brief_tag_before_until.py` |
 | [0032](0032-gitpython-stays-the-runner.md) | GitPython stays as the Git runner | Proposed | `test_layering.py::test_the_probe_can_actually_see_a_framework` |
 | [0033](0033-line-counts-are-read-in-chunks.md) | Line counts are read in chunks, by up to eight Git processes | Proposed | `test_chunked_history_read.py::test_chunks_give_the_bytes_one_git_log_gives` |
+| [0034](0034-changed-with-lists-co-changed-files.md) | `changed-with` lists the files that changed in the same commits as a path | Proposed | `test_changed_with.py::test_files_are_ranked_by_the_commits_they_shared` |
+| [0035](0035-path-and-commit-exclusions-are-recorded.md) | Path and commit exclusions are recorded as given; author exclusions stay a count | Proposed | `test_provenance.py::test_records_filters_as_stated_parameters` |
+| [0036](0036-how-reveille-runs-git.md) | How Reveille runs Git: no transport, no writes, pinned settings, refusals | Proposed | `test_repository_config_programs.py::test_no_read_runs_the_signature_program` |
+| [0037](0037-what-reveille-may-overwrite.md) | What Reveille may overwrite: a named path, an earlier report, never a link or Git's files | Proposed | `test_default_output_cannot_replace_files.py` |
+| [0038](0038-only-the-repository-mailmap-is-read.md) | Only the repository's own `.mailmap` is read; `mailmap.file` and `mailmap.blob` are named, not applied | Proposed | `test_other_mailmaps_named.py::test_each_key_set_is_named` |
 
 ## Drift since acceptance
 
@@ -93,7 +98,11 @@ supersedes it, and the table says so.
   `NOTICE` is still not created.
 - **0009.** "Its third bullet" means 0007's second, §5. The Linux Foundation page reads "they
   desire for the project to have the ability..."; the friction it names is under its own
-  heading, "What complications can arise from using a CLA?", not in the same paragraph.
+  heading, "What complications can arise from using a CLA?", not in the same paragraph. Not
+  stated in the record: the checkbox is not asked of a pull request opened by an app (account
+  type `Bot`, such as Dependabot), whose commits still need a sign-off; and a signed-off commit
+  stating "I, <name> <address>, hereby add my Signed-off-by to this commit: <full SHA>" signs off
+  an earlier commit that has none. Both are in `.github/workflows/cla.yml`.
 - **0010.** Its DORA sentence is not supported by the DORA guide and was removed from the
   published documents in 0.9.0. A `rank` field, in table order, remains in JSON and CSV with
   ranking off; a known issue. Commit concentration was not removed: the report shows it as
@@ -106,9 +115,20 @@ supersedes it, and the table says so.
   `--absolute-git-dir`, `config --file --no-includes`) run before the pins are set.
 - **0019.** Every run also counts the merges left out (`rev-list --count --merges`) and reads
   author addresses for noreply folding (0023): five history reads, none of them per commit.
+- **0020.** An author exclusion costs two more `git log` reads, not one: with
+  `--exclude-author` set, `summary` on this repository ran five where it runs three without.
+- **0022.** `--from` is resolved in two steps, `git rev-parse --verify --quiet <revision>` and then
+  the result with `^{commit}`, without `--end-of-options`: peeling first would search for
+  `^{commit}` after `:/`. A value starting with `-` is refused before either runs. "Text under
+  1 KB" is a typical size, not a bound: the lists are bounded by count, and long names make it
+  longer.
 - **0022, 0024.** Schema 1.2 was never released; the brief and state documents first ship
   together as `schema_version` 1.3, in 0.10.0.
+- **0024.** "Text under 2 KB" is a typical size, not a bound: each list shows at most ten items,
+  and ten untracked files with 200-byte names made `state` print 2,373 bytes.
 - **0028.** "No repository found" is exit 1 only when every directory in the search was listed.
   Finding none while a directory could not be listed is exit 2, and the message says how many
   were not searched, since they may hold one.
+- **0032.** GitPython does a third job: `repo.config_reader` parses the repository's configuration
+  to find a promisor remote or `extensions.partialClone`, and no Git program runs for it.
 - Undated measurements in 0004, 0005 and 0006 were measured when each record was written.
