@@ -56,8 +56,16 @@ def test_an_extension_with_a_trailing_space_is_its_own_slice() -> None:
 
 @pytest.mark.parametrize(
     "pair",
-    [("a\tb", "a\\tb"), ("n\nx", "n\\nx"), (" lead", "' lead'"), ("z\u200bz", "z\\u200bz")],
-    ids=["tab", "line feed", "quote", "invisible"],
+    [
+        ("a\tb", "a\\tb"),
+        ("n\nx", "n\\nx"),
+        (" lead", "' lead'"),
+        ("z\u200bz", "z\\u200bz"),
+        ("d\x7fd", "d\\u007fd"),
+        ("a<b", "a&lt;b"),
+        ("a&b", "a&amp;b"),
+    ],
+    ids=["tab", "line feed", "quote", "invisible", "control", "markup", "entity"],
 )
 def test_a_path_and_one_spelling_its_escape_stay_two_bars(pair: tuple[str, str]) -> None:
     labels = _labels(_build_hotspot_chart([_stats(pair[0], 20), _stats(pair[1], 10)]), "y")
