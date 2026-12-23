@@ -30,7 +30,7 @@ own, never changes Git data, and prints bounded JSON. It excludes merge commits 
   a commit you saw: `reveille brief --from <commit> --format json`; its `analysed_commit` is the
   `--from` for the next one. After `--until <date>`, start the next one with `--since` the day
   after.
-- Whom to ask about a file or directory before changing it:
+- Who changed a file or directory (not who knows or owns it):
   `reveille who-changed <path> --format json`.
 - Which other files usually change with it, to check before finishing an edit:
   `reveille changed-with <path> --format json`. Past co-change, not a dependency.
@@ -54,8 +54,8 @@ running it. Exit codes: 0 the answer is affirmative, 1 it is negative, 2 the com
 
 _DESCRIPTION = (
     "Where this Git repository stands and what changed in it, from local history, offline: "
-    "branch and work in progress, changes since a tag or commit, and who changed a path. Use "
-    "at the start of a task and before changing a file."
+    "branch and work in progress, changes since a tag or commit, who changed a path and what "
+    "changed with it. Useful at the start of a task and before changing a file."
 )
 
 _COMPATIBILITY = "Requires the reveille command on PATH (Python 3.11 or later) and Git."

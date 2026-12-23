@@ -102,7 +102,8 @@ options. `reveille help [<command>]` prints the same text as `--help`.
 | `--limit` | every one | See [below](#--limit). |
 | `--format` | `html` | `html`, `json` or `csv`. See [Structured Output](#structured-output). |
 | `--deterministic` | off | See [below](#--deterministic). |
-| `--config`, `-c` | `reveille.toml` in the current directory, if present | A TOML file; flags win over it. A discovered file is announced on stderr, and refused if it is a symbolic link (give it with `--config` to use it). See [TOML Configuration Reference](#toml-configuration-reference). |
+| `--config`, `-c` | `reveille.toml` in the current directory, if present | A TOML file; flags given win over it. A discovered file is announced on stderr, and refused if it is a symbolic link (give it with `--config` to use it). See [TOML Configuration Reference](#toml-configuration-reference). |
+| `--no-config` | off | Does not read a `reveille.toml` found in the current directory. |
 | `--verbose` | off | DEBUG diagnostics on stderr; the report is unchanged. |
 | `--quiet`, `-q` | off | No progress lines on stderr. Notes, warnings and errors are still written. |
 
@@ -616,7 +617,8 @@ For an agent, or a person, starting work, the commands go in this order:
    since a commit seen before. Its `analysed_commit` is the `--from` for the next brief; after
    `--until <date>`, start the next with `--since` the day after. With no tag on the branch it
    exits 2; give `--since <YYYY-MM-DD>` instead.
-3. `reveille who-changed <path> --format json`, before changing a file or directory: whom to ask.
+3. `reveille who-changed <path> --format json`, before changing a file or directory: who changed it,
+   not who knows or owns it.
 
 `brief` and `state` name nobody, and `repos` lists repositories, never people.
 
@@ -749,13 +751,16 @@ without `--force` (exit 2).
 
 A configuration file holds the parameters of a regular run. Pass its path with `--config`, or name
 it `reveille.toml` in the directory you run from. Reveille loads that file unasked and announces it
-on stderr with every setting applied, because the directory may belong to someone else. A discovered file's
+on stderr with every setting applied, and with what it turns on or leaves out (the ranking, authors
+by area, excluded authors), because the directory may belong to someone else. `--no-config` ignores
+it. A discovered file's
 `output` must stay inside the repository, end in `.html` (the JSON and CSV names follow from it),
 and replace nothing but a Reveille report; otherwise the run exits 2, and `--output` writes there
 instead. An output path inside a Git directory is refused (exit 2) from the file or a flag. A
 discovered `reveille.toml` that is a symbolic link is not read (exit 2); give it with `--config` to
 use it. Only `generate` reads a `reveille.toml`. All sections and keys are optional; an absent key
-takes the default, and a flag beats the file. A table or key Reveille does not read, such as a
+takes the default. A flag beats the file where the flag is given; no flag switches off `[areas]
+enabled` or clears a list of exclusions, so use `--no-config` or `--config` with another file. A table or key Reveille does not read, such as a
 misspelling, has no effect and is named in one stderr note (the first ten, then a count). The exit
 is unchanged, so a file written for another version still works.
 

@@ -745,7 +745,8 @@ def brief_text(
     output_format: str,
     limit: int,
     on_notice: Callable[[str], None] | None = None,
-    carried: Sequence[str] | None = (),
+    carried: Sequence[str] = (),
+    authors_withheld: bool = False,
 ) -> str:
     """Say what changed since a point the caller names, in counts (ADR 0022).
 
@@ -759,8 +760,8 @@ def brief_text(
         output_format: "json", "text", "markdown" or "line".
         limit: The most entries any list carries.
         on_notice: As for generate_report.
-        carried: The options the suggested next brief repeats, as the caller gave them;
-            None for no suggestion.
+        carried: The options the suggested next brief repeats, as the caller gave them.
+        authors_withheld: Whether `--exclude-author` was given and is not repeated.
 
     Raises:
         EmptyRepositoryError: If nothing changed after the point, or the current
@@ -875,6 +876,7 @@ def brief_text(
         limit=limit,
         until=config.until,
         carried=carried,
+        authors_withheld=authors_withheld,
     )
 
 

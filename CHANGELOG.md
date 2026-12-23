@@ -15,6 +15,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Added
 
+- `generate --no-config` ignores a `reveille.toml` in the current directory. No flag could switch
+  off `[areas] enabled` or clear a file's exclusions. The notice for a discovered file now also
+  says what it turns on or leaves out: the ranking, authors by area, excluded authors.
 - `--exclude-commit <id>` and `--exclude-commits-file <file>` leave commits out of every figure,
   such as a reformat whose changed lines would otherwise count as churn. The file is read in the
   format of Git's `blame.ignoreRevsFile`, so a `.git-blame-ignore-revs` listing commit IDs works
@@ -37,11 +40,20 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `changed-with` said "No other file changed in the same commits" when every commit was left out
+  (each changed more than 50 files, or was a shallow clone's oldest). It now says no commit was
+  counted, with `git fetch --unshallow` or a wider window as the remedy.
+- A symbolic link given as `--output` was refused only after the history was read and the report
+  built; it is now refused before the read.
+- `brief` could credit a directory whose name begins with a line feed to the directory of the same
+  name without it, when dating when an area was last active.
+- The warning that `mailmap.file` or `mailmap.blob` is not read now says to commit the file as
+  `.mailmap` to apply it.
 - With `--hide-emails`, the warning that an `--exclude-author` value matched more than one address
   listed those addresses on stderr, where a CI log keeps them. It now gives their number.
 - `brief`'s text and Markdown repeated each `--exclude-author` value in the `Next:` command, so
-  a brief passed on showed whom was left out. With `--exclude-author` given, no `Next:` command is
-  printed; the JSON's `analysed_commit` is still the `--from` for the next brief.
+  a brief passed on showed whom was left out. With `--exclude-author` given, the `Next:` command
+  leaves the values out and ends ", adding your --exclude-author options".
 - The hotspot and file-type charts showed ` lead`, `lead` and `lead ` as one bar, and a tab or
   line break in a path as a space. Each path is now its own bar: a backslash is doubled, a tab,
   carriage return or line feed is written `\t`, `\r` or `\n`, and a path with a space at either

@@ -7,10 +7,14 @@ with no filesystem or subprocess access.
 
 from __future__ import annotations
 
+import datetime
+import re
+
 import pytest
 
 from reveille.adapters import git_reader
 from reveille.adapters.git_reader import (
+    _areas_from_chunks,
     _bounded_match_key,
     _co_author_identities,
     _co_author_value,
@@ -24,6 +28,7 @@ from reveille.adapters.git_reader import (
     _numstat_by_commit,
     _parse_log_record,
     _parse_mailmap_line,
+    _record_area_changes,
     _resolve_identity,
     _sum_numstat,
     _well_formed_shas,
@@ -568,3 +573,34 @@ def test_numstat_read_whole_counts_a_binary_file_as_zero_lines() -> None:
     a = "a" * 40
 
     assert _numstat_by_commit([a.encode(), b"\n-\t-\timage.png"], [a]) == {a: [("image.png", 0, 0)]}
+
+
+_HEADER = re.compile(rb"\x01m[0-9a-f]{40} ([0-9]*)")
+_ONE = b"\x01m" + b"a" * 40 + b" 1700000000"
+
+
+@pytest.mark.parametrize("split", [False, True], ids=["one-run", "header-ends-a-run"])
+def test_only_the_line_feed_git_writes_is_taken_off_a_first_name(split: bool) -> None:
+    """A directory named with a leading line feed is its own area, first name or not."""
+    tokens = [_ONE, b"\n\nlead/a.py", b"\nother/b.py"]
+    remaining = {"lead", "\nlead", "other", "\nother"}
+    found: dict[str, datetime.date | None] = dict.fromkeys(remaining)
+
+    if split:
+        when, after = _record_area_changes(tokens[:1], _HEADER, None, remaining, found)
+        _record_area_changes(tokens[1:], _HEADER, when, remaining, found, after)
+    else:
+        _record_area_changes(tokens, _HEADER, None, remaining, found)
+
+    assert remaining == {"lead", "other"}
+
+
+def test_a_chunk_ending_on_a_header_keeps_the_next_name_whole() -> None:
+    """Git's output is read in chunks; one can end right after a commit's header."""
+    chunks = [_ONE + b"\0", b"\n\nlead/a.py\0"]
+    remaining = {"lead", "\nlead"}
+    found: dict[str, datetime.date | None] = dict.fromkeys(remaining)
+
+    _areas_from_chunks(chunks, _HEADER, remaining, found, lambda: None)
+
+    assert remaining == {"lead"}

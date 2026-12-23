@@ -192,6 +192,32 @@ def test_a_shallow_clones_oldest_commit_is_left_out(repo: Path, tmp_path: Path) 
     assert "Left out: 1 commit at the shallow clone's edge" in _run(clone, "a.py")[1]
 
 
+def test_when_every_commit_is_left_out_it_does_not_say_nothing_changed(
+    repo: Path, tmp_path: Path
+) -> None:
+    clone = tmp_path / "shallow"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", repo.as_uri(), str(clone)], check=True)
+
+    code, out, _ = _run(clone, "d.py")
+
+    assert code == ExitCode.SUCCESS
+    assert "No other file changed" not in out
+    assert "No commit was counted" in out
+    assert "git fetch --unshallow" in out
+
+
+def test_a_path_changed_only_in_large_commits_says_none_was_counted(repo: Path) -> None:
+    sweep = {f"gen/f{i}.txt": "x" for i in range(LARGE_COMMIT_FILES)}
+    _commit(repo, 5, {"x.py": "1", **sweep})
+
+    code, out, _ = _run(repo, "x.py")
+
+    assert code == ExitCode.SUCCESS
+    assert "No commit was counted, so no other file is listed." in out
+    assert "A wider window can hold smaller commits." in out
+    assert "--unshallow" not in out
+
+
 def test_the_list_is_bounded_and_says_so(repo: Path) -> None:
     document = _json(repo, "a.py", "--limit", "1")
 

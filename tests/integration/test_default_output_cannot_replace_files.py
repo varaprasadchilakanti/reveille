@@ -130,7 +130,9 @@ def test_a_link_given_as_the_output_is_not_written_through(repo: Path) -> None:
     result = CliRunner().invoke(app, ["generate", "--quiet", "--output", "out.html"])
 
     assert result.exit_code == ExitCode.CANNOT_RUN, result.stderr
-    assert "symbolic link" in result.stderr, result.stderr
+    # Refused before the history is read, not after the report is built.
+    assert "is a symbolic link, and the write would replace" in result.stderr, result.stderr
+    assert "outside the repository" not in result.stderr
     assert target.read_text(encoding="utf-8") == _OWN
 
 

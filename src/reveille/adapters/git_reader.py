@@ -32,7 +32,7 @@ import time
 import unicodedata
 import weakref
 from collections import defaultdict, deque
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -569,7 +569,8 @@ def _record_area_changes(
     when: datetime.date | None,
     remaining: set[str],
     found: dict[str, datetime.date | None],
-) -> datetime.date | None:
+    after_header: bool = False,
+) -> tuple[datetime.date | None, bool]:
     """Answer each remaining area from a run of `log -z --name-only` tokens.
 
     Args:
@@ -580,23 +581,59 @@ def _record_area_changes(
             from the previous run; None if that commit is undatable.
         remaining: Areas not yet answered; each answered one is removed.
         found: Each answered area and its date.
+        after_header: Whether the previous run ended on a header, so this run's
+            first token is a commit's first name.
 
     Returns:
-        The date in force at the end of this run.
+        The date in force at the end of this run, and whether it ended on a header.
     """
     for token in tokens:
         header = header_re.fullmatch(token)
+        first, after_header = after_header, header is not None
         if header is not None:
             stamp = _utc_or_none(header.group(1).decode())
             when = None if stamp is None else stamp.date()
         elif when is not None:  # an undatable commit is skipped, as the history read skips it
-            path = token.lstrip(b"\n").decode("utf-8", "replace")
+            # Git writes one line feed before a commit's first name; a name may begin with more.
+            path = (token.removeprefix(b"\n") if first else token).decode("utf-8", "replace")
             # A path's areas are its `/`-ended prefixes and itself: looked up,
             # not compared with every area.
             for area in _directory_prefixes(path) & remaining:
                 found[area] = when
                 remaining.discard(area)
-    return when
+    return when, after_header
+
+
+def _areas_from_chunks(
+    chunks: Iterable[bytes],
+    header_re: re.Pattern[bytes],
+    remaining: set[str],
+    found: dict[str, datetime.date | None],
+    heard: Callable[[], None],
+) -> None:
+    """Answer remaining areas from `log -z --name-only` output, read in chunks.
+
+    A chunk can end anywhere: in a name, or just after a header, whose next name
+    begins the following chunk. Stops once every area is answered.
+
+    Args:
+        chunks: The output, in the pieces read.
+        header_re: As for `_record_area_changes`.
+        remaining: Areas not yet answered; each answered one is removed.
+        found: Each answered area and its date.
+        heard: Called for each chunk, so a silence watchdog knows Git is writing.
+    """
+    when: datetime.date | None = None
+    after_header = False
+    pending = b""
+    for chunk in chunks:
+        heard()
+        *tokens, pending = (pending + chunk).split(b"\0")
+        when, after_header = _record_area_changes(
+            tokens, header_re, when, remaining, found, after_header
+        )
+        if not remaining:
+            return
 
 
 def _is_directory(path: Path) -> bool:
@@ -2684,14 +2721,8 @@ class GitReader:
             return found
         silence = _Silence(process.proc)
         try:
-            when: datetime.date | None = None
-            pending = b""
-            for chunk in iter(lambda: process.stdout.read(1 << 16), b""):
-                silence.heard()
-                *tokens, pending = (pending + chunk).split(b"\0")
-                when = _record_area_changes(tokens, header_re, when, remaining, found)
-                if not remaining:
-                    break
+            chunks = iter(lambda: process.stdout.read(1 << 16), b"")
+            _areas_from_chunks(chunks, header_re, remaining, found, silence.heard)
         finally:
             # Stop Git once every area is answered.
             silence.stop()
@@ -2992,7 +3023,8 @@ class GitReader:
         if keys:
             _logger.warning(
                 "%s %s set in Git's configuration and not read: Reveille applies only the "
-                "repository's .mailmap, so it can group authors differently from `git shortlog`.",
+                "repository's .mailmap, so it can group authors differently from `git shortlog`. "
+                "To apply it, commit it as .mailmap.",
                 " and ".join(keys),
                 "is" if len(keys) == 1 else "are",
                 extra={"once": True},

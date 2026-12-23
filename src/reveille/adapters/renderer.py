@@ -755,8 +755,18 @@ class Renderer:
             rest = len(answer.files) - len(shown)
             if rest:
                 lines.append(f"and {_counted(rest, 'more file')}.")
-        else:
+        elif counted:
             lines.append("No other file changed in the same commits.")
+        else:
+            lines.append(
+                "No commit was counted, so no other file is listed."
+                + (
+                    " Run `git fetch --unshallow` for the full history."
+                    if answer.boundary_commits
+                    else ""
+                )
+                + (" A wider window can hold smaller commits." if answer.large_commits else "")
+            )
         lines.append(_CHANGED_WITH_NOTICE)
         return _joined(lines)
 
@@ -771,7 +781,8 @@ class Renderer:
         output_format: str,
         limit: int,
         until: datetime.date | None = None,
-        carried: Sequence[str] | None = (),
+        carried: Sequence[str] = (),
+        authors_withheld: bool = False,
     ) -> str:
         """Render a brief as JSON or plain lines (ADR 0022). Names nobody.
 
@@ -784,8 +795,9 @@ class Renderer:
             output_format: "json", "text", "markdown" or "line".
             limit: The most entries any list carries.
             until: The window's last day, when the caller closed it.
-            carried: The options the next brief repeats to read the same history; None
-                prints no next brief.
+            carried: The options the next brief repeats to read the same history.
+            authors_withheld: Whether `--exclude-author` was given; its values are not
+                repeated, and the next brief says to add them.
 
         Returns:
             The brief.
@@ -828,7 +840,9 @@ class Renderer:
             )
 
         if output_format == "markdown":
-            return _brief_markdown(facts, repository, point, tip, tags, limit, until, carried)
+            return _brief_markdown(
+                facts, repository, point, tip, tags, limit, until, carried, authors_withheld
+            )
         if output_format == "line":
             return _brief_line(facts, repository, named, tip, tags)
 
@@ -857,8 +871,7 @@ class Renderer:
             )
         if tags:
             lines.append(f"Tags in the range: {listed([_item(tag) for tag in tags])}.")
-        if carried is not None:
-            lines.append(f"Next: {_next_brief(tip, until, carried)}")
+        lines.append(f"Next: {_next_brief(tip, until, carried)}{_withheld(authors_withheld)}")
         lines.append(_NOTICE)
         return _joined(lines)
 
@@ -2660,6 +2673,11 @@ def _summary_markdown(document: dict[str, Any]) -> str:
     return _joined(lines)
 
 
+def _withheld(authors_withheld: bool) -> str:
+    """The note after a next brief that leaves the `--exclude-author` values out."""
+    return ", adding your --exclude-author options" if authors_withheld else ""
+
+
 def _next_brief(tip: str, until: datetime.date | None, carried: Sequence[str] = ()) -> str:
     """The brief that continues this one: from the tip, or, after a closed window, the next day.
 
@@ -2682,7 +2700,8 @@ def _brief_markdown(
     tags: list[str],
     limit: int,
     until: datetime.date | None = None,
-    carried: Sequence[str] | None = (),
+    carried: Sequence[str] = (),
+    authors_withheld: bool = False,
 ) -> str:
     """Render a brief as Markdown (ADR 0022)."""
     named, commit = point
@@ -2708,9 +2727,8 @@ def _brief_markdown(
         )
     if tags:
         lines.append(f"- **Tags in the range:** {_md_listed(tags, limit)}")
-    if carried is not None:
-        lines += ["", f"Next: {_md(_next_brief(tip, until, carried))}"]
-    lines += ["", f"> {_NOTICE}"]
+    next_brief = f"Next: {_md(_next_brief(tip, until, carried))}{_withheld(authors_withheld)}"
+    lines += ["", next_brief, "", f"> {_NOTICE}"]
     return _joined(lines)
 
 
