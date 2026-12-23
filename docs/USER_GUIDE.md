@@ -423,7 +423,8 @@ line counts. A path no commit in the window changed is a negative answer (exit 1
 inside a submodule or a nested clone: that history is another repository's, so it is refused (exit
 2) with the command to ask that repository. A submodule that is not checked out, or is in a bare
 repository, is found from the commit's tree and refused the same way. Renames are not followed:
-history from before a rename belongs to the old path.
+history from before a rename belongs to the old path. When the oldest commit counted renamed a
+file to the path asked, a notice names the old path, the commit and the command to ask it.
 
 ### `reveille changed-with`
 
@@ -440,7 +441,7 @@ listed. A commit that changed more than 50 files, such as a reformat, a rename s
 code, is left out and counted; files left out by `--exclude-path` still count towards the 50. In a
 shallow clone, the oldest commit is left out and counted too: its parent is not in the clone, so Git
 lists every file in its tree as changed. Renames are read as a deletion and an addition, and are not
-followed. It names no one, and reads no line counts and no file contents. Files that changed
+followed; the old path can be listed beside the new, and a notice names it, as for `who-changed`. It names no one, and reads no line counts and no file contents. Files that changed
 together did so in the past; that does not show that one depends on the other. A path no commit in
 the window changed is a negative answer (exit 1), and a path inside a submodule is refused as for
 `who-changed`.

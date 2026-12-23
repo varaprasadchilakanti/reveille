@@ -46,6 +46,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `who-changed` and `changed-with` on a file renamed in the window counted only the commits since
+  the rename, without saying so. The counts are unchanged; a notice now names the old path, the
+  commit that renamed it, and the command to ask the old path.
 - A current branch whose reference Git cannot read, loose or in `packed-refs`, read as a repository
   with no commits (exit 1, and `state` exit 0). Each command now exits 2 and says the repository
   is damaged, and `repos` lists it as not read. A branch with no commits yet is unchanged.

@@ -2619,6 +2619,32 @@ class GitReader:
                 found.append((order[commit], name))
         return [name for _, name in sorted(found)]
 
+    def renamed_into(self, sha: str, path: str) -> str | None:
+        """Return the path a commit renamed to `path`, or None if it did not.
+
+        One `git log -1 --name-status` of the commit: names and statuses only, with
+        renames found as every history read here finds them (`diff.renames`).
+
+        Args:
+            sha: A full commit ID.
+            path: A repository-relative file path, as the history read gives paths.
+
+        Returns:
+            The old path, or None when the commit renamed nothing to `path` or Git
+            could not say.
+        """
+        try:
+            out = str(
+                self._git().log("-1", "--name-status", "--format=%H", "--end-of-options", sha)
+            )
+        except GitCommandError:
+            return None
+        for line in out.splitlines()[1:]:
+            fields = line.split("\t")
+            if len(fields) == 3 and fields[0].startswith("R") and _unquote_path(fields[2]) == path:
+                return _unquote_path(fields[1])
+        return None
+
     def changed_files(
         self, shas: Sequence[str], exclude_paths: Sequence[str] = ()
     ) -> list[ChangedFiles]:

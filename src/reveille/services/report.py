@@ -243,6 +243,13 @@ def _commits_changing(
         )
     if reader.is_shallow():
         _notify(on_notice, _SHALLOW_NOTE)
+    # Git reads a path's history without following a rename; say where the rest is.
+    if (old := reader.renamed_into(commits[-1].sha, path)) is not None:
+        _notify(
+            on_notice,
+            f"'{path}' was renamed from '{old}' in {commits[-1].sha[:12]}; its commits before "
+            f"that are counted under the old path: reveille {command} {shell_word(old)}",
+        )
     first = min(c.timestamp.date() for c in commits)
     window_end = cutoff if cutoff is not None else _resolve_window_end(config, commits)
     return reader, tip, commits, (max(config.since, first) if config.since else first, window_end)
