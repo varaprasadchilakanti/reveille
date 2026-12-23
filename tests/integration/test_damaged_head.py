@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import stat
 import subprocess
 from pathlib import Path
 
@@ -17,6 +18,13 @@ from typer.testing import CliRunner
 from reveille.cli import ExitCode, app
 
 pytestmark = pytest.mark.integration
+
+
+def _delete_object(repo: Path, sha: str) -> None:
+    """Delete a loose object. Git writes them read-only, which Windows will not delete."""
+    path = repo / ".git" / "objects" / sha[:2] / sha[2:]
+    path.chmod(stat.S_IWRITE | stat.S_IREAD)
+    path.unlink()
 
 
 @pytest.fixture
@@ -35,7 +43,7 @@ def damaged(tmp_path: Path) -> Path:
     sha = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
     ).stdout.strip()
-    (repo / ".git" / "objects" / sha[:2] / sha[2:]).unlink()
+    _delete_object(repo, sha)
     return repo
 
 
@@ -78,7 +86,7 @@ def test_a_missing_old_commit_is_reported_without_git_s_output(tmp_path: Path) -
                 ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
             ).stdout.strip()
         )
-    (repo / ".git" / "objects" / shas[0][:2] / shas[0][2:]).unlink()
+    _delete_object(repo, shas[0])
 
     result = CliRunner().invoke(app, ["brief", "--from", shas[1], "--repo", str(repo)])
 
