@@ -4107,6 +4107,15 @@ _GIT_DIR_FILES = (
     "packed-refs",
     "shallow",
     "objects/info/alternates",
+    # Read by `git log` in a sparse checkout, and by `git status` for `state`.
+    "info/sparse-checkout",
+    "info/exclude",
+    "info/attributes",
+    # An operation under way: `git status` reads each to say so.
+    "BISECT_START",
+    "BISECT_LOG",
+    "CHERRY_PICK_HEAD",
+    "rebase-merge/head-name",
 )
 
 #: Larger than any hand-written configuration; refused even as a regular file, since
@@ -4115,7 +4124,7 @@ _MAX_GIT_FILE_BYTES = 8 * 1024 * 1024
 
 #: Files that grow with the repository (a line per ref or shallow boundary): only a pipe
 #: or device is refused, not a size.
-_UNBOUNDED_GIT_DIR_FILES = ("packed-refs", "shallow")
+_UNBOUNDED_GIT_DIR_FILES = ("packed-refs", "shallow", "info/sparse-checkout")
 
 #: Git follows `include.path` at most this deep.
 _MAX_INCLUDE_DEPTH = 10

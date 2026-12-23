@@ -82,3 +82,29 @@ def test_a_git_link_to_itself_is_one_row_not_read(tmp_path: Path) -> None:
     assert "- good: active" in result.stdout
     assert "- loop: not read" in result.stdout
     assert "defect" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "info/sparse-checkout",
+        "info/exclude",
+        "info/attributes",
+        "BISECT_START",
+        "BISECT_LOG",
+        "CHERRY_PICK_HEAD",
+        "rebase-merge/head-name",
+    ],
+)
+@pytest.mark.parametrize("command", ["summary", "state"])
+def test_a_pipe_git_would_read_is_refused_at_once(tmp_path: Path, name: str, command: str) -> None:
+    """Git itself waits on these; plain `git status` or `git log` hangs on one."""
+    git_dir = _repo(tmp_path / "r") / ".git"
+    (git_dir / name).parent.mkdir(parents=True, exist_ok=True)
+    (git_dir / name).unlink(missing_ok=True)  # `git init` writes info/exclude
+    os.mkfifo(git_dir / name)
+
+    result = _run(command, "--repo", str(tmp_path / "r"), cwd=tmp_path)
+
+    assert result.returncode == 2, result.stderr
+    assert "not a regular file" in result.stderr

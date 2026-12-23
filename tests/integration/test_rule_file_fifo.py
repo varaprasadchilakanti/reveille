@@ -60,8 +60,12 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
         return None
 
 
-@pytest.mark.parametrize("where", [".gitignore", "d/.gitignore", ".git/info/exclude"])
+@pytest.mark.parametrize("where", [".gitignore", "d/.gitignore"])
 def test_state_stops_rather_than_waiting_for_ever(repo: Path, where: str) -> None:
+    """Rules in the working tree: Git finds them as it walks, so only a time limit stops it.
+
+    `.git/info/exclude` is checked before Git starts (test_hostile_git_directory_files.py).
+    """
     target = repo / where
     target.parent.mkdir(parents=True, exist_ok=True)
     target.unlink(missing_ok=True)

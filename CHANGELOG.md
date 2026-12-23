@@ -44,6 +44,11 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A named pipe or device at `info/sparse-checkout`, `info/exclude`, `info/attributes` or an
+  operation's file (`BISECT_START`, `BISECT_LOG`, `CHERRY_PICK_HEAD`, `rebase-merge/head-name`)
+  made Git wait until Reveille's time limit, up to 300 seconds. It is now refused at once (exit 2),
+  as such a file already was at `config` or `HEAD`. One in a working tree's `.gitignore` or
+  `.gitattributes` still waits for `state`'s 120-second limit.
 - A Ctrl-C while the command was loading printed a Python traceback. The installed `reveille`
   and `reile` commands now load the CLI where a Ctrl-C ends the process by the signal, as later
   in a run; one in the first few hundredths of a second, while Python starts and the package
