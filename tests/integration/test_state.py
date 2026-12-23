@@ -305,6 +305,7 @@ class TestWorkInProgress:
         assert state["operation_in_progress"] == "merge"
         assert state["conflicted"]["list"] == ["a.txt"]
         assert "In progress: merge." in _text(repo)
+        assert "Working tree: 1 conflicted." in _text(repo), "not an empty working-tree line"
 
     def test_a_rebase_stopped_on_a_conflict(self, repo: Path) -> None:
         _git(repo, "switch", "-q", "-c", "topic")

@@ -89,6 +89,7 @@ def test_a_list_file_reads_as_git_reads_ignore_revs(repo: tuple[Path, str]) -> N
     assert result.exit_code == ExitCode.SUCCESS, result.stderr
     assert "2 commits by 1 author" in result.stdout
     assert "Not counted, by request: 1 commit of 2 listed commit IDs" in result.stdout
+    assert "or not in this history" in result.stdout, "the zero ID names no commit"
 
 
 def test_the_toml_key_excludes_the_commit(repo: tuple[Path, str]) -> None:

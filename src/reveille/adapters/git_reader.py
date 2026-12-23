@@ -854,7 +854,7 @@ def _exclusion_unreadable(rev: str, exc: GitCommandError) -> RepositoryError:
     return RepositoryError(
         f"Failed to read the history on '{rev}' that --exclude-author is checked against, "
         "so the exclusion cannot be applied in full. "
-        f"Detail: {exc}"
+        f"Detail: {_git_error(exc)}"
     )
 
 
@@ -1183,7 +1183,7 @@ class GitReader:
 
         # An unborn HEAD is a negative answer, not a failure; a named branch is
         # still read, and a missing one fails below.
-        if branch is None and not self._head_is_born():
+        if branch is None and not self.head_is_born():
             raise EmptyRepositoryError(self.no_commits_reason())
 
         self._refuse_attribute_files_that_block(counts_lines=counts_lines)
@@ -1483,7 +1483,7 @@ class GitReader:
             self.resolve_commit(rev)
         return rev
 
-    def _head_is_born(self) -> bool:
+    def head_is_born(self) -> bool:
         """Return whether HEAD names a commit, as Git sees it; False when it is unborn.
 
         Asked of Git: GitPython says no for a HEAD it cannot parse or whose commit
@@ -1601,7 +1601,7 @@ class GitReader:
             One sentence without its full stop, or None when HEAD has a commit
             or no branch or tag has one.
         """
-        if self._head_is_born():
+        if self.head_is_born():
             return None
         other = self._ref_with_commits()
         if other is None:
@@ -2145,7 +2145,7 @@ class GitReader:
                 ).strip()
             except GitCommandError as exc:
                 raise RepositoryError(
-                    f"Failed to check the excluded path '{path}' on '{rev}'. Detail: {exc}"
+                    f"Failed to check the excluded path '{path}' on '{rev}'. Detail: {_git_error(exc)}"
                 ) from exc
             if not found:
                 unmatched.append(path)
@@ -2172,7 +2172,7 @@ class GitReader:
             out = str(self._git().log("--no-merges", "--format=%ae", "--end-of-options", rev, "--"))
         except GitCommandError as exc:
             raise RepositoryError(
-                f"Failed to read the author addresses on '{rev}'. Detail: {exc}"
+                f"Failed to read the author addresses on '{rev}'. Detail: {_git_error(exc)}"
             ) from exc
         current: dict[str, str] = {}
         accounts_of: dict[str, set[str]] = defaultdict(set)
@@ -3344,6 +3344,38 @@ class _ChunkedLog:
             self._running.popitem()[1].close()
 
 
+def _split_records(
+    chunks: Iterable[bytes], separator: bytes, heard: Callable[[], None]
+) -> list[bytes]:
+    """Split output read in chunks into records, also where a separator spans two chunks.
+
+    Args:
+        chunks: The output, in the pieces read.
+        separator: What ends each record but the last.
+        heard: Called for each chunk, so a silence watchdog knows Git is writing.
+
+    Returns:
+        The records, the text after the last separator included.
+    """
+    records: list[bytes] = []
+    pieces: list[bytes] = []
+    overlap = len(separator) - 1
+    for chunk in chunks:
+        heard()
+        # The record's last bytes may begin a separator that this chunk ends.
+        tail = pieces[-1][-overlap:] if pieces and overlap else b""
+        if tail:
+            pieces[-1] = pieces[-1][: -len(tail)]
+        parts = (tail + chunk).split(separator)
+        pieces.append(parts[0])
+        if len(parts) > 1:
+            records.append(b"".join(pieces))
+            records.extend(parts[1:-1])
+            pieces = [parts[-1]]
+    records.append(b"".join(pieces))
+    return records
+
+
 class _LogStream:
     """One `git log` read in the background, split into records as it arrives.
 
@@ -3404,16 +3436,8 @@ class _LogStream:
 
     def _split(self) -> None:
         """Read the output to its end, one record per separator."""
-        pieces: list[bytes] = []
-        for chunk in iter(lambda: self._process.proc.stdout.read(1 << 16), b""):
-            self._silence.heard()
-            parts = chunk.split(self._separator)
-            pieces.append(parts[0])
-            if len(parts) > 1:
-                self._records.append(b"".join(pieces))
-                self._records.extend(parts[1:-1])
-                pieces = [parts[-1]]
-        self._records.append(b"".join(pieces))
+        chunks = iter(lambda: self._process.proc.stdout.read(1 << 16), b"")
+        self._records.extend(_split_records(chunks, self._separator, self._silence.heard))
 
     def _drain_stderr(self) -> None:
         """Read Git's error output to its end."""
@@ -4430,8 +4454,8 @@ def _nothing_counted(
     """Explain why no commit was counted: none could be read, or none was in the window.
 
     Args:
-        unreadable: Commits in the window that could not be parsed; with any, it may not
-            be empty.
+        unreadable: Commits that could not be parsed; with any, there may be commits
+            to count.
         dated_after: As `_empty_window`.
         dated_until: As `_empty_window`.
         remedies: As `_empty_window`.
@@ -4443,8 +4467,8 @@ def _nothing_counted(
     if unreadable:
         some = "1 commit" if unreadable == 1 else f"{unreadable:,} commits"
         return RepositoryError(
-            f"No commit was counted, and {some} in the window could not be read, so the "
-            f"window may not be empty.{_try(remedies)}"
+            f"No commit was counted, and {some} could not be read, so there may be "
+            f"commits to count.{_try(remedies)}"
         )
     return _empty_window(dated_after, dated_until, remedies)
 

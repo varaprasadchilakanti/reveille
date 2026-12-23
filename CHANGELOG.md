@@ -40,9 +40,27 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `brief` on a repository whose HEAD names a missing commit exited 1, saying the branch had no
+  commits and to name it with `--branch`. It now exits 2 and says the repository is damaged, as
+  `summary`, `generate` and `validate` do.
+- Three Git failures (checking `--exclude-path`, `--exclude-author` and automated addresses)
+  printed Git's whole command and output, which could hold author addresses. They now give Git's
+  first error line, as other failures do.
+- `state` printed `Working tree: .` when the only change was a conflicted file; it now counts
+  conflicted files.
+- "No commit was counted, and N commits could not be read" no longer speaks of a window, which
+  `validate` does not have.
+- `repos` no longer suggests a larger `--depth` at the largest accepted, 3; it suggests searching
+  a directory nearer the repositories.
+- The `--exclude-commit` count now says that an ID not counted may not be in the history.
+- USER_GUIDE: `changed-with` writes JSON-line stderr under `--format json`; CSV written to stdout
+  has no byte-order mark.
 - `summary` did not say that `--exclude-author` had left commits out, so a summary passed on read
   as one of the whole history. Its text and Markdown now say how many values were given, and the
   JSON has `repository.exclude_authors_count`; as in `generate`, the values are not written.
+- `changed-with` could miss the end of a commit where Git's output was read in two pieces, so on a
+  history over about 64 KiB of names it counted fewer commits and listed parts of its own output
+  as paths. It now reads each commit whole.
 - `changed-with` said "No other file changed in the same commits" when every commit was left out
   (each changed more than 50 files, or was a shallow clone's oldest). It now says no commit was
   counted, with `git fetch --unshallow` or a wider window as the remedy.

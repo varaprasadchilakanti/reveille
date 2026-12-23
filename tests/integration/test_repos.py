@@ -227,6 +227,15 @@ def test_a_directory_with_no_repository_answers_no(tmp_path: Path) -> None:
 
     assert code == ExitCode.NEGATIVE
     assert "No Git repository found" in err
+    assert "A larger --depth searches deeper." in err
+
+
+def test_at_the_deepest_search_no_larger_depth_is_offered(tmp_path: Path) -> None:
+    code, _, err = _repos(tmp_path, "--depth", "3")
+
+    assert code == ExitCode.NEGATIVE
+    assert "--depth" not in err, "3 is the largest --depth accepted"
+    assert "Search a directory nearer the repositories." in err
 
 
 def test_a_path_that_is_not_a_directory_cannot_run(tmp_path: Path) -> None:

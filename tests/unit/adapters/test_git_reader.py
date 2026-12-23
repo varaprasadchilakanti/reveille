@@ -11,15 +11,18 @@ import datetime
 import re
 
 import pytest
+from git import GitCommandError
 
 from reveille.adapters import git_reader
 from reveille.adapters.git_reader import (
+    GitReader,
     _areas_from_chunks,
     _bounded_match_key,
     _co_author_identities,
     _co_author_value,
     _directory_prefixes,
     _exclusion_requests,
+    _exclusion_unreadable,
     _identity,
     _iter_numstat,
     _Mailmap,
@@ -30,6 +33,7 @@ from reveille.adapters.git_reader import (
     _parse_mailmap_line,
     _record_area_changes,
     _resolve_identity,
+    _split_records,
     _sum_numstat,
     _well_formed_shas,
 )
@@ -604,3 +608,47 @@ def test_a_chunk_ending_on_a_header_keeps_the_next_name_whole() -> None:
     _areas_from_chunks(chunks, _HEADER, remaining, found, lambda: None)
 
     assert remaining == {"lead"}
+
+
+def test_a_separator_split_across_two_reads_still_ends_a_record() -> None:
+    """changed-with's separator is 33 bytes; a read can end anywhere inside it."""
+    separator = b"\x01" + b"f" * 32
+    output = b"one" + separator + b"two" + separator + b"three"
+    for cut in range(1, len(output)):
+        for second in range(cut + 1, len(output) + 1):
+            chunks = [output[:cut], output[cut:second], output[second:]]
+            got = _split_records([c for c in chunks if c], separator, lambda: None)
+            assert got == [b"one", b"two", b"three"], (cut, second)
+
+
+def _failure() -> GitCommandError:
+    """A failure whose command line and output hold an address, as Git's can."""
+    return GitCommandError(
+        ["git", "log", "--format=%an <%ae>"],
+        128,
+        stderr=b"fatal: bad object 0123abc",
+        stdout=b"p5@e.test",
+    )
+
+
+def test_an_unreadable_exclusion_history_gives_only_git_s_error() -> None:
+    message = str(_exclusion_unreadable("main", _failure()))
+
+    assert "fatal: bad object 0123abc" in message
+    assert "@e.test" not in message
+    assert "%ae" not in message
+
+
+def test_an_excluded_path_check_gives_only_git_s_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Failing:
+        def log(self, *args: object) -> str:
+            raise _failure()
+
+    reader = GitReader.__new__(GitReader)
+    monkeypatch.setattr(reader, "_git", _Failing, raising=False)
+
+    with pytest.raises(RepositoryError) as caught:
+        reader._paths_never_changed("main", ["a.py"])
+
+    assert "fatal: bad object 0123abc" in str(caught.value)
+    assert "@e.test" not in str(caught.value)

@@ -135,7 +135,7 @@ def test_no_readable_commit_cannot_run(tmp_path: Path) -> None:
     )
 
     assert result.exit_code == ExitCode.CANNOT_RUN
-    assert "1 commit in the window could not be read" in result.stderr
+    assert "1 commit could not be read, so there may be commits to count" in result.stderr
 
 
 def test_a_filter_that_leaves_only_unreadable_commits_cannot_run(tmp_path: Path) -> None:

@@ -545,8 +545,8 @@ runs Reveille is kept, and decides instead. A Git command running when the signa
 the signal was sent to Reveille alone and not to its process group (checked on Linux; not run on
 Windows). `repos` stops the Git of every read under way and exits without waiting for them.
 
-With `--format json`, `summary`, `brief`, `state`, `who-changed`, `repos` and `capabilities`
-write each stderr message as one JSON object per line, `{"level": "error", "message": "..."}`
+With `--format json`, `summary`, `brief`, `state`, `who-changed`, `changed-with`, `repos` and
+`capabilities` write each stderr message as one JSON object per line, `{"level": "error", "message": "..."}`
 (levels `error`, `warning` and `note`, and `debug` with `--verbose`), so a program can read why there
 is no answer without reading prose. A negative answer (exit 1) is written at level `error` too; the
 exit code says which it is. An error in the command line itself (an unknown option, a
@@ -697,7 +697,8 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
 - The scoring fields are present only with `--ranking`. `rank` (table order: by commits, or by
   score with `--ranking`) is always present. The raw commit list is not included.
 
-**CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly.
+**CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly;
+written to stdout (`-o -`) it has no mark, so a pipe gets plain UTF-8.
 Columns: `rank`, `name`, `email`, `commits`, `lines_added`, `lines_deleted`, `net_lines`,
 `active_days`, `last_commit_date`, `co_authored_commits`, then `automated` (`true` for a `[bot]`
 identity, the rule `derived.automated_accounts` counts by), always last. With `--ranking`,
@@ -1120,9 +1121,9 @@ many). `--exclude-author` removes an author's commits from every figure.
 **"No commits found", exit 1.** No non-merge commit falls in the window on the analysed branch.
 Check `--since`, `--until` and `--branch`; the branch defaults to the one checked out.
 
-**"No commit was counted, and N commits in the window could not be read", exit 2.** None that
-was read is in the window, and some in it could not be read (stderr says why), so the window may
-not be empty. `git log --format='%an <%ae> %ct'` shows the author fields Git holds.
+**"No commit was counted, and N commits could not be read", exit 2.** No commit that was read is
+counted, and some could not be read (stderr says why), so there may be commits to count.
+`git log --format='%an <%ae> %ct'` shows the author fields Git holds.
 
 **"Git could not be started", exit 2.** No `git` is on `PATH`, it cannot run, or Git's own
 configuration is broken; the message says which. Reveille runs the first `git` on `PATH` and asks

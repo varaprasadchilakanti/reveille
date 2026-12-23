@@ -1429,7 +1429,8 @@ def _commits_excluded_by_id(repo: dict[str, Any]) -> str:
     left_out = repo["commits_excluded_by_id"]
     return (
         f"Not counted, by request: {_counted(left_out, 'commit')} of "
-        f"{_counted(listed, 'listed commit ID')} (the others were outside the window or left out by another filter)."
+        f"{_counted(listed, 'listed commit ID')} (an ID not counted is outside the window, "
+        "left out by another filter, or not in this history)."
         if left_out != listed
         else f"Not counted, by request: {_counted(left_out, 'listed commit')}."
     )
@@ -2607,6 +2608,7 @@ def _working_tree_lines(state: RepositoryState, limit: int) -> list[str]:
     if state.clean:
         return ["Working tree: clean."]
     counts = [
+        (len(state.conflicted), "conflicted"),
         (len(state.staged), "staged"),
         (len(state.modified), "modified"),
         (len(state.deleted), "deleted"),

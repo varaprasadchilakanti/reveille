@@ -48,7 +48,11 @@ from reveille.domain.models import (
 )
 from reveille.domain.pseudonyms import hide_emails
 from reveille.domain.ranking import rank_contributors
-from reveille.domain.repositories import RepositoryActivity, describe_repository
+from reveille.domain.repositories import (
+    MAX_SEARCH_DEPTH,
+    RepositoryActivity,
+    describe_repository,
+)
 from reveille.exceptions import (
     EmptyRepositoryError,
     NoRepositoryReadError,
@@ -426,6 +430,8 @@ def repositories_text(
             "`reveille state` on it."
             if is_repository(directory)
             else " A larger --depth searches deeper."
+            if depth < MAX_SEARCH_DEPTH
+            else " Search a directory nearer the repositories."
         )
         raise EmptyRepositoryError(
             f"No Git repository found in '{directory}' within {depth} "
@@ -1104,8 +1110,9 @@ def _refuse_an_unborn_current_branch(reader: GitReader, branch: str | None) -> N
 
     Raises:
         EmptyRepositoryError: If `branch` is None and HEAD has no commit.
+        RepositoryError: If HEAD names a commit that is missing: damaged, not unborn.
     """
-    if branch is None and reader.resolve_head_sha() is None:
+    if branch is None and not reader.head_is_born():
         raise EmptyRepositoryError(reader.no_commits_reason())
 
 
