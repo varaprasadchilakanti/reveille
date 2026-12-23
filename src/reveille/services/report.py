@@ -910,6 +910,7 @@ def build_report_data(
         dated_until=cutoff,
         # Collected only when enabled: the section names people (ADR 0013).
         area_depth=config.area_depth if config.area_authors_enabled else None,
+        name_addresses=not config.hide_emails,
         line_counts=line_counts,
     )
     after_window = reader.commits_dated_after if cutoff is not None else 0

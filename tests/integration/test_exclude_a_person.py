@@ -121,6 +121,22 @@ def test_a_name_two_people_share_removes_both_and_says_so(tmp_path: Path) -> Non
     assert "matched 2 addresses" in err
     assert "alice@other.test, alice@x.test" in err
 
+    code, _, err = _run(
+        "generate",
+        "--repo",
+        str(path),
+        "--exclude-author",
+        "Alice",
+        "--hide-emails",
+        "--format",
+        "json",
+        "--output",
+        "-",
+    )
+    assert code == ExitCode.SUCCESS, err
+    assert "matched 2 addresses" in err
+    assert "@" not in err, "--hide-emails names no address, in the warning either"
+
 
 @pytest.mark.integration
 def test_a_name_used_only_before_the_window_still_removes_the_person(tmp_path: Path) -> None:

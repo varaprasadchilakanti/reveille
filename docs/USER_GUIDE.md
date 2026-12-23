@@ -257,6 +257,10 @@ its `[bot]` marker, so every figure is the same as without the option. Names are
 keep a person out entirely, use `--exclude-author`. In `reveille.toml` it is `[report]
 hide_emails = true`.
 
+The warning that an `--exclude-author` value matched more than one address gives the number and
+not the addresses. Messages on stderr still quote what you typed, such as the `--repo` path or the
+`--output` file, as given.
+
 ```bash
 reveille generate --hide-emails --output shared-report.html
 ```

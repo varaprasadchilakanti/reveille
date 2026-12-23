@@ -37,6 +37,8 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- With `--hide-emails`, the warning that an `--exclude-author` value matched more than one address
+  listed those addresses on stderr, where a CI log keeps them. It now gives their number.
 - The hotspot and file-type charts showed ` lead`, `lead` and `lead ` as one bar, and a tab or
   line break in a path as a space. Each path is now its own bar: a backslash is doubled, a tab,
   carriage return or line feed is written `\t`, `\r` or `\n`, and a path with a space at either

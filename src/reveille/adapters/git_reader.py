@@ -1084,6 +1084,7 @@ class GitReader:
         report_unmatched: bool = True,
         co_authors: bool = True,
         exclude_commits: Collection[str] = (),
+        name_addresses: bool = True,
     ) -> list[Commit]:
         """Read all non-merge commits in the analysis window.
 
@@ -1111,6 +1112,7 @@ class GitReader:
                 saves a second `git log`.
             exclude_commits: Full commit IDs, in lower case, left out of every
                 figure; the number left out goes in `commits_excluded_by_id`.
+            name_addresses: Whether a warning names the addresses an exclusion matched.
 
         Returns:
             Commits sorted most recent first.
@@ -1182,7 +1184,7 @@ class GitReader:
         # An identity is its address (ADR 0002): excluding one name drops every
         # commit under the addresses it reaches.
         exclude_set |= {address for addresses in reached.values() for address in addresses}
-        _state_wide_exclusions(reached)
+        _state_wide_exclusions(reached, name_addresses)
 
         commits: list[Commit] = []
         matched: set[str] = set()
@@ -3572,22 +3574,28 @@ def _shared_trailer_records(
     return records
 
 
-def _state_wide_exclusions(reached: dict[str, set[str]]) -> None:
+def _state_wide_exclusions(reached: dict[str, set[str]], name_addresses: bool = True) -> None:
     """Warn when a name reached more than one address (ADR 0020).
 
     A shared name removes both people; the warning makes that visible.
 
     Args:
         reached: Each exclusion value and the addresses it matched.
+        name_addresses: Whether the warning lists them; not under `--hide-emails`.
     """
     for value, addresses in sorted(reached.items()):
         if len(addresses) > 1:
+            listed = (
+                ", ".join(sorted(addresses))
+                if name_addresses
+                else "run without --hide-emails to list them"
+            )
             _logger.warning(
                 "--exclude-author %r matched %d addresses, and every commit under each "
                 "was excluded: %s. Give an address to exclude only one.",
                 value,
                 len(addresses),
-                ", ".join(sorted(addresses)),
+                listed,
             )
 
 
