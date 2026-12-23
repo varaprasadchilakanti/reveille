@@ -44,6 +44,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A Ctrl-C while the command was loading printed a Python traceback. The installed `reveille`
+  and `reile` commands now load the CLI where a Ctrl-C ends the process by the signal, as later
+  in a run; one in the first few hundredths of a second, while Python starts and the package
+  loads, still can.
 - `state` on a repository whose HEAD names a missing commit gave Git's line; it now says the
   repository is damaged, as the other commands do.
 - `persistent-https://` and `git+https://` remote URLs kept their user part, which can be a token,

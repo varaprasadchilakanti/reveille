@@ -77,6 +77,7 @@ draws nothing, so the ranking engine is testable without a repository on disk.
 src/reveille/
     __init__.py       __version__; installs a logging NullHandler
     __main__.py       python -m reveille
+    _console.py       the installed command: runs cli.py; a Ctrl-C while it loads exits by the signal
     cli.py            Typer app, exit codes, progress display
     config.py         Pydantic config models and TOML loading
     init.py           reveille.toml and .mailmap scaffold generation

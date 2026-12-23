@@ -131,9 +131,9 @@ pre-commit = ">=3.6,<5.0"
 # ------------------------------------------------------------------
 
 [tool.poetry.scripts]
-reveille = "reveille.cli:app"
+reveille = "reveille._console:main"
 # A short name for the same command: two other projects install a `reveille` command too.
-reile = "reveille.cli:app"
+reile = "reveille._console:main"
 
 
 # ------------------------------------------------------------------
