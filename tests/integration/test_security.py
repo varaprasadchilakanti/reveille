@@ -847,6 +847,32 @@ class TestSecondPassFindings:
         assert result.returncode == 0
         assert "ranking.enabled" in result.stderr
         assert "filters.exclude_authors" in result.stderr
+        assert "It turns on the contributor ranking and leaves out 1 author." in result.stderr
+        assert "Pass --no-config to ignore the file." in result.stderr
+
+    def test_no_config_ignores_a_discovered_file(self, tmp_path: Path) -> None:
+        repo = _init_repo(tmp_path / "repo")
+        (repo / "reveille.toml").write_text("[ranking]\nenabled = true\n", encoding="utf-8")
+        output = tmp_path / "r.json"
+
+        result = _run_console_script(
+            ["generate", "--no-config", "--format", "json", "--output", str(output)], cwd=repo
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert "Loaded settings" not in result.stderr
+        assert '"enabled": false' in output.read_text(encoding="utf-8")
+
+    def test_no_config_with_a_config_file_cannot_run(self, tmp_path: Path) -> None:
+        repo = _init_repo(tmp_path / "repo")
+        (repo / "reveille.toml").write_text("", encoding="utf-8")
+
+        result = _run_console_script(
+            ["generate", "--no-config", "--config", "reveille.toml"], cwd=repo
+        )
+
+        assert result.returncode == 2
+        assert "not both" in result.stderr
 
     def test_init_refuses_a_symlinked_config_destination(self, tmp_path: Path) -> None:
         """A dangling link passes an `exists()` check and still redirects."""

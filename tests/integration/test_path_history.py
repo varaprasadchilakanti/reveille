@@ -223,7 +223,10 @@ class TestExcludePath:
         )
 
         assert result.exit_code == ExitCode.SUCCESS, result.stderr
-        assert "vendor" not in result.stdout.replace('"exclude_paths"', "")
+        document = json.loads(result.stdout)
+        assert document["repository"]["exclude_paths"] == ["vendor"]
+        del document["repository"]["exclude_paths"]
+        assert "vendor" not in json.dumps(document)
 
     def test_the_html_report_states_the_paths(self, vendored: Path, tmp_path: Path) -> None:
         out = tmp_path / "r.html"

@@ -20,6 +20,7 @@ from reveille.git_directory import (
     holds_a_git_directory_open,
     is_a_linked_worktree,
     is_a_linked_worktree_open,
+    read_regular,
 )
 
 pytestmark = pytest.mark.unit
@@ -172,3 +173,21 @@ def test_a_git_file_naming_no_path_is_not_linked(tmp_path: Path) -> None:
     (tree / "gitdir").write_text(f"{tree / '.git'}\n", encoding="utf-8")
 
     assert _linked(tree) is False
+
+
+@pytest.mark.skipif(os.name == "nt", reason="named pipes and links as on POSIX")
+@pytest.mark.parametrize("target", ["pipe", "/dev/zero"])
+def test_read_regular_refuses_a_link_to_what_is_not_a_file(tmp_path: Path, target: str) -> None:
+    """The type is checked on what the link leads to, after a non-blocking open."""
+    os.mkfifo(tmp_path / "pipe")
+    (tmp_path / "commondir").symlink_to(target)
+
+    with pytest.raises(OSError, match="not a regular file"):
+        read_regular(tmp_path / "commondir", 64)
+
+
+def test_read_regular_follows_a_link_to_a_file(tmp_path: Path) -> None:
+    (tmp_path / "real").write_bytes(b"../..\n")
+    (tmp_path / "commondir").symlink_to("real")
+
+    assert read_regular(tmp_path / "commondir", 64) == b"../..\n"

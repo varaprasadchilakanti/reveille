@@ -3,7 +3,8 @@
 How Reveille is built and why, for someone about to change the code. A statement that no longer
 holds is a bug: fix it in the same pull request as the code that outdated it.
 
-Use is covered in [USER_GUIDE.md](USER_GUIDE.md), individual decisions in [adr/](adr/).
+Use is covered in [USER_GUIDE.md](USER_GUIDE.md), individual decisions in [adr/](adr/). The same
+structure, drawn: [map.html](map.html), a single file to open in a browser.
 
 ---
 
@@ -76,6 +77,7 @@ draws nothing, so the ranking engine is testable without a repository on disk.
 src/reveille/
     __init__.py       __version__; installs a logging NullHandler
     __main__.py       python -m reveille
+    _console.py       the installed command: runs cli.py; a Ctrl-C while it loads exits by the signal
     cli.py            Typer app, exit codes, progress display
     config.py         Pydantic config models and TOML loading
     init.py           reveille.toml and .mailmap scaffold generation

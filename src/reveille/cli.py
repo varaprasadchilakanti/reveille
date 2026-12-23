@@ -48,7 +48,12 @@ from reveille.exceptions import (
     NoRepositoryReadError,
     ReveilleError,
 )
-from reveille.git_directory import holds_a_git_directory, in_a_git_directory, is_a_linked_worktree
+from reveille.git_directory import (
+    holds_a_git_directory,
+    in_a_git_directory,
+    is_a_linked_worktree,
+    read_regular,
+)
 from reveille.undecoded import SHOWN_ESCAPED, json_text, quoted, shell_word
 
 _logger = logging.getLogger("reveille.cli")
@@ -605,13 +610,69 @@ _TOML_KEYS: dict[str, str] = {
 }
 
 
+def _report_settings(config: Path | None, no_config: bool) -> ReportConfigKwargs:
+    """Read `generate`'s settings from `--config`, or from a discovered `reveille.toml`.
+
+    Args:
+        config: The file `--config` names, or None.
+        no_config: Whether `--no-config` was given: nothing is discovered.
+
+    Returns:
+        The settings the file sets; empty when there is none.
+
+    Raises:
+        typer.Exit: ExitCode.CANNOT_RUN for both options, or a file that cannot be read.
+    """
+    from reveille.config import describe_unknown_keys, read_config_file
+
+    if no_config and config is not None:
+        _err("Error: give --config <file> or --no-config, not both.")
+        raise typer.Exit(code=ExitCode.CANNOT_RUN)
+    config_kwargs: ReportConfigKwargs = cast(ReportConfigKwargs, {})
+    _auto_discovered = config is None
+    _config_path = config if config is not None else None if no_config else _discover_config()
+    if _config_path is not None:
+        try:
+            config_kwargs, unknown_keys = read_config_file(
+                _config_path, follow_links=not _auto_discovered
+            )
+        except ConfigurationError as exc:
+            if _auto_discovered:
+                _err(
+                    f"Configuration error in the auto-discovered "
+                    f"{_CONVENTIONAL_CONFIG}. Detail: {_sentence(_describe_config_error(exc))} "
+                    f"Correct the file, or regenerate it with: "
+                    f"reveille init --force",
+                )
+            else:
+                _err(f"Configuration error: {_describe_config_error(exc)}")
+            raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
+        if unknown_keys:
+            _err(f"Note: {_config_path}: {describe_unknown_keys(unknown_keys)}")
+        if _auto_discovered and config_kwargs:
+            _announce_discovered_settings(_config_path, config_kwargs)
+    return config_kwargs
+
+
 def _announce_discovered_settings(path: Path, settings: Mapping[str, object]) -> None:
     """Say on stderr which `ReportConfig` settings a discovered file set.
 
     It may come from someone else's repository, so it must not change the report silently.
     """
     keys = ", ".join(_TOML_KEYS.get(name, name) for name in settings)
-    _err(f"Loaded settings from {path}: {keys}. Command-line options override them.")
+    effects = [
+        *(["turns on the contributor ranking"] if settings.get("ranking_enabled") else []),
+        *(["lists authors by area"] if settings.get("area_authors_enabled") else []),
+        *(
+            [f"leaves out {len(excluded)} author{'s' if len(excluded) != 1 else ''}"]
+            if (excluded := cast("list[str]", settings.get("exclude_authors") or []))
+            else []
+        ),
+    ]
+    said = ""
+    if effects:
+        said = f" It {' and '.join(filter(None, [', '.join(effects[:-1]), effects[-1]]))}."
+    _err(f"Loaded settings from {path}: {keys}.{said} Pass --no-config to ignore the file.")
 
 
 def _print_notices(notices: list[str]) -> None:
@@ -812,7 +873,7 @@ def _git_directories(repo_path: Path) -> list[Path]:
         return []
     directories = [git_dir]
     try:
-        common = (git_dir / "commondir").read_text(encoding="utf-8", errors="replace").strip()
+        common = read_regular(git_dir / "commondir", 4096).decode("utf-8", "replace").strip()
     except OSError:
         return directories
     if common:
@@ -1013,6 +1074,13 @@ def _validate_output_path(
         raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
     _refuse_what_is_not_a_file(output, example)
+    written = output if output_format == "html" else output.with_suffix(f".{output_format}")
+    if written.is_symlink():  # checked again at the write, which a change since could reach
+        _err(
+            f"Error: output path '{written}' is a symbolic link, and the write would replace "
+            "the file it points to. Choose another path, or remove the link."
+        )
+        raise typer.Exit(code=ExitCode.CANNOT_RUN)
     if from_config:
         _refuse_what_a_config_cannot_replace(output, output_format)
 
@@ -1319,6 +1387,13 @@ def generate(
         Path | None,
         typer.Option("--config", "-c", help="Path to a TOML configuration file."),
     ] = None,
+    no_config: Annotated[
+        bool,
+        typer.Option(
+            "--no-config",
+            help="Do not read a reveille.toml found in the current directory.",
+        ),
+    ] = False,
     verbose: Annotated[
         bool,
         typer.Option(
@@ -1336,34 +1411,10 @@ def generate(
     ] = False,
 ) -> None:
     """Generate an HTML activity report for the target repository."""
-    from reveille.config import describe_unknown_keys, read_config_file
-
     _configure_logging(verbose)
     _check_report_format(output_format)
 
-    config_kwargs: ReportConfigKwargs = cast(ReportConfigKwargs, {})
-    _auto_discovered = config is None
-    _config_path = config if config is not None else _discover_config()
-    if _config_path is not None:
-        try:
-            config_kwargs, unknown_keys = read_config_file(
-                _config_path, follow_links=not _auto_discovered
-            )
-        except ConfigurationError as exc:
-            if _auto_discovered:
-                _err(
-                    f"Configuration error in the auto-discovered "
-                    f"{_CONVENTIONAL_CONFIG}. Detail: {_sentence(_describe_config_error(exc))} "
-                    f"Correct the file, or regenerate it with: "
-                    f"reveille init --force",
-                )
-            else:
-                _err(f"Configuration error: {_describe_config_error(exc)}")
-            raise typer.Exit(code=ExitCode.CANNOT_RUN) from exc
-        if unknown_keys:
-            _err(f"Note: {_config_path}: {describe_unknown_keys(unknown_keys)}")
-        if _auto_discovered and config_kwargs:
-            _announce_discovered_settings(_config_path, config_kwargs)
+    config_kwargs = _report_settings(config, no_config)
 
     merged = _merge_cli_flags(
         config_kwargs,
@@ -1390,9 +1441,7 @@ def generate(
     # Validate the effective path, which a reveille.toml may have supplied. Only an
     # auto-discovered config is untrusted; `--config`, typed like `--output`, gets a warning.
     _output_from_config = (
-        _auto_discovered
-        and "output_path" in config_kwargs
-        and output == Path("reveille-report.html")
+        config is None and "output_path" in config_kwargs and output == Path("reveille-report.html")
     )
     # `--output -` writes only the report to stdout (ADR 0015); no path to check.
     to_stdout = str(merged.get("output_path", output)) == "-"
@@ -1632,11 +1681,16 @@ def brief(
     carried += ["--branch", branch] if branch is not None else []
     carried += [part for path in exclude_path or [] for part in ("--exclude-path", path)]
     carried += ["--deterministic"] if deterministic else []
-    # Repeating --exclude-author would show whom was left out in a brief that is pasted on.
-    suggested = None if exclude_author else carried
     _run_query(
         lambda notice: brief_text(
-            config, from_revision, output_format, limit, on_notice=notice, carried=suggested
+            config,
+            from_revision,
+            output_format,
+            limit,
+            on_notice=notice,
+            carried=carried,
+            # Repeated, they would show whom was left out in a brief that is passed on.
+            authors_withheld=bool(exclude_author),
         )
     )
 

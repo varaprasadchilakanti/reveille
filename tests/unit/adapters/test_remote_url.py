@@ -29,6 +29,15 @@ class TestWithoutCredentials:
             ("HTTPS::https://u:SECRET@example.test/r.git", "HTTPS::https://example.test/r.git"),
             ("remote-x::http://SECRET@example.test/r.git", "remote-x::http://example.test/r.git"),
             ("ext::ssh://git:SECRET@example.test/r.git", "ext::ssh://git@example.test/r.git"),
+            # Schemes that are HTTP(S) under another name: a token is the whole user part.
+            (
+                "persistent-https://SECRET@example.test/r.git",
+                "persistent-https://example.test/r.git",
+            ),
+            ("git+https://SECRET@example.test/r.git", "git+https://example.test/r.git"),
+            ("git+http://u:SECRET@example.test/r.git", "git+http://example.test/r.git"),
+            # A scheme that only ends in the letters keeps its login, as other schemes do.
+            ("nohttp://login@example.test/r.git", "nohttp://login@example.test/r.git"),
             # A raw `#` or `?` inside the credential must not end the stripping early.
             ("https://user:SE#CRET@example.test/r.git", "https://example.test/r.git"),
             ("https://SE?CRET@example.test", "https://example.test"),

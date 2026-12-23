@@ -77,6 +77,8 @@ _MODULE_RULES: dict[str, frozenset[str]] = {
     "reveille.cli": frozenset(),
     # Loads the CLI only when run as `python -m reveille`; importing it loads nothing.
     "reveille.__main__": _IO_AND_PRESENTATION,
+    # Loads the CLI only when `main()` runs; importing it loads nothing.
+    "reveille._console": _IO_AND_PRESENTATION,
 }
 
 _PROBE = """

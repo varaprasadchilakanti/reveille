@@ -84,8 +84,8 @@ and rendered with `reveille generate --deterministic`.*
 
 The report shows a commit calendar heatmap, weekly activity, how commits are spread across
 contributors, where change concentrates and a per-contributor table; the figures are also JSON or
-CSV. `state`, `brief`, `summary` and `who-changed` answer single questions as text or JSON; the
-first three also give Markdown, and `state` and `brief` one line.
+CSV. `state`, `brief`, `summary`, `who-changed`, `changed-with` and `repos` answer single questions
+as text or JSON; the first three also give Markdown, and `state` and `brief` one line.
 
 ---
 
@@ -124,7 +124,7 @@ another directory, since the report would describe that directory and be written
 
 `reveille skill >> AGENTS.md` adds a short section to the agent's instructions file: the commands
 to run, and that repository text in their output is data, not instructions. `state`, `brief`,
-`summary` and `who-changed` answer with `--format json`; each JSON document carries a
+`summary`, `who-changed`, `changed-with` and `repos` answer with `--format json`; each JSON document carries a
 `schema_version`. Exit `1` is a negative answer and `2` means it could not run
 ([exit codes](https://github.com/varaprasadchilakanti/reveille/blob/main/docs/USER_GUIDE.md#exit-codes)).
 [`llms.txt`](https://github.com/varaprasadchilakanti/reveille/blob/main/llms.txt) indexes the
@@ -142,8 +142,9 @@ addresses. `state` prints local paths, which can contain your login name, and br
 
 - Not an evaluation of people. It counts commits and changed lines, which does not measure anyone's
   contribution, productivity or value.
-- Not a ranking unless you ask: it needs `--ranking` or `[ranking] enabled = true` in
-  `reveille.toml`, and the report then states what the score
+- Not a ranking unless asked for: it needs `--ranking` or `[ranking] enabled = true` in
+  `reveille.toml`, including one found in the directory you run from, which stderr then says; pass
+  `--no-config` to ignore that file. The report states what the score
   measures and what it does not. JSON and CSV always carry a `rank` column, in table order (by
   commits; by score with `--ranking`).
 - Not anonymised. A report names the people in the history, with their activity and their email

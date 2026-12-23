@@ -120,6 +120,28 @@ def is_a_linked_worktree_open(directory: int) -> bool:
     return stat.S_ISREG(dot_git.st_mode) and _same(dot_git, linked)
 
 
+def read_regular(path: Path, limit: int) -> bytes:
+    """Return the start of a regular file, without waiting on a pipe; a link is followed.
+
+    A Git directory copied or unpacked can hold a named pipe where Git keeps a small
+    file, and opening one for reading waits for a writer that never comes.
+
+    Args:
+        path: The file.
+        limit: The most bytes read.
+
+    Raises:
+        OSError: If it cannot be opened, or is not a regular file.
+    """
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"not a regular file: {path}")
+        return os.read(descriptor, limit)
+    finally:
+        os.close(descriptor)
+
+
 def _read(name: Path, directory: int | None) -> bytes:
     """Return the start of a regular file, without following a link or waiting on a pipe.
 

@@ -76,12 +76,12 @@ _OTHER_LABEL: str = "Other Contributors"
 
 # Identity colours, one per contributor in fixed order, on both themes. Four is
 # the measured ceiling for >= 3:1 on both plot surfaces, >= 15 OKLab dE apart in
-# normal vision and >= 6 under simulated CVD (test_palette.py).
+# normal vision, >= 6 under simulated CVD and chroma >= 10 (test_palette.py).
 _CATEGORICAL_PALETTE: list[str] = [
     "#0072B2",  # blue
     "#D55E00",  # vermillion
     "#009E73",  # bluish green
-    "#8E5572",  # muted plum
+    "#A34A84",  # purple
 ]
 
 # Not cycled: a shared colour would say two people are one. Charts cap series instead.
@@ -520,6 +520,7 @@ class Renderer:
                 "merge_commits_excluded": data.provenance.merge_commits_excluded,
                 "replace_refs_not_followed": data.provenance.replace_refs_not_followed,
                 "graft_file_not_followed": data.provenance.graft_file_not_followed,
+                "exclude_authors_count": data.provenance.exclude_authors_count,
                 "exclude_paths": list(data.provenance.exclude_paths),
                 "exclude_commits": list(data.provenance.exclude_commits),
                 "commits_excluded_by_id": data.provenance.commits_excluded_by_id,
@@ -582,6 +583,8 @@ class Renderer:
                 if merges == 1
                 else f"{merges:,} merge commits are not counted."
             )
+        if repo["exclude_authors_count"]:
+            lines.append(_authors_excluded(repo))
         if repo["exclude_paths"]:
             lines.append(f"Not counted, by request: {', '.join(repo['exclude_paths'])}.")
         if repo["exclude_commits"]:
@@ -755,8 +758,18 @@ class Renderer:
             rest = len(answer.files) - len(shown)
             if rest:
                 lines.append(f"and {_counted(rest, 'more file')}.")
-        else:
+        elif counted:
             lines.append("No other file changed in the same commits.")
+        else:
+            lines.append(
+                "No commit was counted, so no other file is listed."
+                + (
+                    " Run `git fetch --unshallow` for the full history."
+                    if answer.boundary_commits
+                    else ""
+                )
+                + (" A wider window can hold smaller commits." if answer.large_commits else "")
+            )
         lines.append(_CHANGED_WITH_NOTICE)
         return _joined(lines)
 
@@ -771,7 +784,9 @@ class Renderer:
         output_format: str,
         limit: int,
         until: datetime.date | None = None,
-        carried: Sequence[str] | None = (),
+        carried: Sequence[str] = (),
+        authors_withheld: bool = False,
+        excluded: BriefExclusions = (0, ()),
     ) -> str:
         """Render a brief as JSON or plain lines (ADR 0022). Names nobody.
 
@@ -784,8 +799,12 @@ class Renderer:
             output_format: "json", "text", "markdown" or "line".
             limit: The most entries any list carries.
             until: The window's last day, when the caller closed it.
-            carried: The options the next brief repeats to read the same history; None
-                prints no next brief.
+            carried: The options the next brief repeats to read the same history.
+            authors_withheld: Whether `--exclude-author` was given; its values are not
+                repeated, and the next brief says to add them.
+            excluded: How many `--exclude-author` values were given, and the
+                `--exclude-path` values: a brief passed on says what it left out,
+                naming no one.
 
         Returns:
             The brief.
@@ -801,7 +820,12 @@ class Renderer:
                     "schema_version": SCHEMA_VERSION,
                     "document": "brief",
                     "reveille_version": __version__,
-                    "repository": {"name": repository[0], "analysed_branch": repository[1]},
+                    "repository": {
+                        "name": repository[0],
+                        "analysed_branch": repository[1],
+                        "exclude_authors_count": excluded[0],
+                        "exclude_paths": list(excluded[1]),
+                    },
                     "point": {"from": named, "commit": commit}
                     if commit is not None
                     else {"since": named},
@@ -828,7 +852,18 @@ class Renderer:
             )
 
         if output_format == "markdown":
-            return _brief_markdown(facts, repository, point, tip, tags, limit, until, carried)
+            return _brief_markdown(
+                facts,
+                repository,
+                point,
+                tip,
+                tags,
+                limit,
+                until,
+                carried,
+                authors_withheld,
+                excluded,
+            )
         if output_format == "line":
             return _brief_line(facts, repository, named, tip, tags)
 
@@ -857,8 +892,9 @@ class Renderer:
             )
         if tags:
             lines.append(f"Tags in the range: {listed([_item(tag) for tag in tags])}.")
-        if carried is not None:
-            lines.append(f"Next: {_next_brief(tip, until, carried)}")
+        if left_out := _brief_left_out(excluded):
+            lines.append(left_out)
+        lines.append(f"Next: {_next_brief(tip, until, carried)}{_withheld(authors_withheld)}")
         lines.append(_NOTICE)
         return _joined(lines)
 
@@ -1401,13 +1437,41 @@ def _counted(n: int, singular: str) -> str:
     return f"{n:,} {singular}" if n == 1 else f"{n:,} {singular}s"
 
 
+#: How many `--exclude-author` values were given, then the `--exclude-path` values.
+BriefExclusions = tuple[int, Sequence[str]]
+
+
+def _brief_left_out(
+    excluded: BriefExclusions, shown: Callable[[str], str] = lambda path: _item(path)
+) -> str | None:
+    """Say what a brief left out by request, authors by count only; None when nothing was.
+
+    Args:
+        excluded: As for `Renderer.brief_text`.
+        shown: How a path is written: quoted for text, a code span for Markdown.
+    """
+    authors, paths = excluded
+    parts = [
+        *([f"the commits of {_counted(authors, '--exclude-author value')}"] if authors else []),
+        *([", ".join(shown(path) for path in paths)] if paths else []),
+    ]
+    return f"Not counted, by request: {'; '.join(parts)}." if parts else None
+
+
+def _authors_excluded(repo: dict[str, Any]) -> str:
+    """Say that commits of authors were left out, by count: the values name people (ADR 0021)."""
+    n = repo["exclude_authors_count"]
+    return f"Not counted, by request: the commits of {_counted(n, '--exclude-author value')}."
+
+
 def _commits_excluded_by_id(repo: dict[str, Any]) -> str:
     """Say how many listed commits were left out, out of how many were listed."""
     listed = len(repo["exclude_commits"])
     left_out = repo["commits_excluded_by_id"]
     return (
         f"Not counted, by request: {_counted(left_out, 'commit')} of "
-        f"{_counted(listed, 'listed commit ID')} (the others were outside the window or left out by another filter)."
+        f"{_counted(listed, 'listed commit ID')} (an ID not counted is outside the window, "
+        "left out by another filter, or not in this history)."
         if left_out != listed
         else f"Not counted, by request: {_counted(left_out, 'listed commit')}."
     )
@@ -2585,6 +2649,7 @@ def _working_tree_lines(state: RepositoryState, limit: int) -> list[str]:
     if state.clean:
         return ["Working tree: clean."]
     counts = [
+        (len(state.conflicted), "conflicted"),
         (len(state.staged), "staged"),
         (len(state.modified), "modified"),
         (len(state.deleted), "deleted"),
@@ -2648,6 +2713,7 @@ def _summary_markdown(document: dict[str, Any]) -> str:
         f"- **Gini:** {measures['gini_coefficient']:.2f}; longest quiet run "
         f"{_counted(measures['longest_quiet_run_days'], 'day')}",
         *(f"- {finding['headline']}" for finding in document["findings"]),
+        *([f"- {_authors_excluded(repo)}"] if repo["exclude_authors_count"] else []),
         *(
             [f"- **Not counted, by request:** {', '.join(_md(p) for p in repo['exclude_paths'])}"]
             if repo["exclude_paths"]
@@ -2658,6 +2724,11 @@ def _summary_markdown(document: dict[str, Any]) -> str:
         f"> {document['notice']}",
     ]
     return _joined(lines)
+
+
+def _withheld(authors_withheld: bool) -> str:
+    """The note after a next brief that leaves the `--exclude-author` values out."""
+    return ", adding your --exclude-author options" if authors_withheld else ""
 
 
 def _next_brief(tip: str, until: datetime.date | None, carried: Sequence[str] = ()) -> str:
@@ -2682,7 +2753,9 @@ def _brief_markdown(
     tags: list[str],
     limit: int,
     until: datetime.date | None = None,
-    carried: Sequence[str] | None = (),
+    carried: Sequence[str] = (),
+    authors_withheld: bool = False,
+    excluded: BriefExclusions = (0, ()),
 ) -> str:
     """Render a brief as Markdown (ADR 0022)."""
     named, commit = point
@@ -2708,9 +2781,10 @@ def _brief_markdown(
         )
     if tags:
         lines.append(f"- **Tags in the range:** {_md_listed(tags, limit)}")
-    if carried is not None:
-        lines += ["", f"Next: {_md(_next_brief(tip, until, carried))}"]
-    lines += ["", f"> {_NOTICE}"]
+    if left_out := _brief_left_out(excluded, _md):
+        lines.append(f"- {left_out}")
+    next_brief = f"Next: {_md(_next_brief(tip, until, carried))}{_withheld(authors_withheld)}"
+    lines += ["", next_brief, "", f"> {_NOTICE}"]
     return _joined(lines)
 
 

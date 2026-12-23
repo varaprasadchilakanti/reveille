@@ -60,6 +60,7 @@ def test_each_key_set_is_named(repo: Path, key: str, value: str) -> None:
     assert (
         f"Warning: {key} is {_NOT_READ}: Reveille applies only the repository's .mailmap" in stderr
     )
+    assert "To apply it, commit it as .mailmap." in stderr
 
 
 def test_both_set_are_named_together(repo: Path) -> None:

@@ -32,7 +32,7 @@ import time
 import unicodedata
 import weakref
 from collections import defaultdict, deque
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -55,7 +55,7 @@ from reveille.domain.models import (
 from reveille.domain.repositories import MAX_SEARCH_DEPTH
 from reveille.domain.state import RepositoryState, Worktree, quiet_branches
 from reveille.exceptions import EmptyRepositoryError, RepositoryError
-from reveille.git_directory import holds_a_git_directory
+from reveille.git_directory import holds_a_git_directory, read_regular
 from reveille.nofollow import open_not_following
 from reveille.undecoded import shell_word
 
@@ -569,7 +569,8 @@ def _record_area_changes(
     when: datetime.date | None,
     remaining: set[str],
     found: dict[str, datetime.date | None],
-) -> datetime.date | None:
+    after_header: bool = False,
+) -> tuple[datetime.date | None, bool]:
     """Answer each remaining area from a run of `log -z --name-only` tokens.
 
     Args:
@@ -580,23 +581,59 @@ def _record_area_changes(
             from the previous run; None if that commit is undatable.
         remaining: Areas not yet answered; each answered one is removed.
         found: Each answered area and its date.
+        after_header: Whether the previous run ended on a header, so this run's
+            first token is a commit's first name.
 
     Returns:
-        The date in force at the end of this run.
+        The date in force at the end of this run, and whether it ended on a header.
     """
     for token in tokens:
         header = header_re.fullmatch(token)
+        first, after_header = after_header, header is not None
         if header is not None:
             stamp = _utc_or_none(header.group(1).decode())
             when = None if stamp is None else stamp.date()
         elif when is not None:  # an undatable commit is skipped, as the history read skips it
-            path = token.lstrip(b"\n").decode("utf-8", "replace")
+            # Git writes one line feed before a commit's first name; a name may begin with more.
+            path = (token.removeprefix(b"\n") if first else token).decode("utf-8", "replace")
             # A path's areas are its `/`-ended prefixes and itself: looked up,
             # not compared with every area.
             for area in _directory_prefixes(path) & remaining:
                 found[area] = when
                 remaining.discard(area)
-    return when
+    return when, after_header
+
+
+def _areas_from_chunks(
+    chunks: Iterable[bytes],
+    header_re: re.Pattern[bytes],
+    remaining: set[str],
+    found: dict[str, datetime.date | None],
+    heard: Callable[[], None],
+) -> None:
+    """Answer remaining areas from `log -z --name-only` output, read in chunks.
+
+    A chunk can end anywhere: in a name, or just after a header, whose next name
+    begins the following chunk. Stops once every area is answered.
+
+    Args:
+        chunks: The output, in the pieces read.
+        header_re: As for `_record_area_changes`.
+        remaining: Areas not yet answered; each answered one is removed.
+        found: Each answered area and its date.
+        heard: Called for each chunk, so a silence watchdog knows Git is writing.
+    """
+    when: datetime.date | None = None
+    after_header = False
+    pending = b""
+    for chunk in chunks:
+        heard()
+        *tokens, pending = (pending + chunk).split(b"\0")
+        when, after_header = _record_area_changes(
+            tokens, header_re, when, remaining, found, after_header
+        )
+        if not remaining:
+            return
 
 
 def _is_directory(path: Path) -> bool:
@@ -763,8 +800,9 @@ def _accumulate_file_totals(
 def _without_credentials(url: str) -> str:
     """Remove a password or token from a remote URL, which the report prints.
 
-    HTTP(S) drops the whole user part (a token may be the user name); other
-    schemes keep the login. Query and fragment go; a `helper::` prefix is kept,
+    HTTP(S), including a scheme that ends in it (`persistent-https`, `git+https`),
+    drops the whole user part (a token may be the user name); other schemes keep
+    the login. Query and fragment go; a `helper::` prefix is kept,
     the scheme after it decides. Not `urlsplit`: it raises on URLs Git accepts.
 
     Args:
@@ -797,7 +835,8 @@ def _without_credentials(url: str) -> str:
     path = path.split("#", 1)[0].split("?", 1)[0]
     authority = f"{userinfo}{at}{host}"
     if at:
-        if scheme.rpartition("::")[2].lower() in ("http", "https"):
+        # The scheme's last word: `persistent-https` and `git+https` are HTTPS.
+        if re.split(r"[+-]", scheme.rpartition("::")[2].lower())[-1] in ("http", "https"):
             authority = host
         else:
             authority = f"{userinfo.partition(':')[0]}@{host}"
@@ -817,7 +856,7 @@ def _exclusion_unreadable(rev: str, exc: GitCommandError) -> RepositoryError:
     return RepositoryError(
         f"Failed to read the history on '{rev}' that --exclude-author is checked against, "
         "so the exclusion cannot be applied in full. "
-        f"Detail: {exc}"
+        f"Detail: {_git_error(exc)}"
     )
 
 
@@ -1146,7 +1185,7 @@ class GitReader:
 
         # An unborn HEAD is a negative answer, not a failure; a named branch is
         # still read, and a missing one fails below.
-        if branch is None and not self._head_is_born():
+        if branch is None and not self.head_is_born():
             raise EmptyRepositoryError(self.no_commits_reason())
 
         self._refuse_attribute_files_that_block(counts_lines=counts_lines)
@@ -1446,7 +1485,7 @@ class GitReader:
             self.resolve_commit(rev)
         return rev
 
-    def _head_is_born(self) -> bool:
+    def head_is_born(self) -> bool:
         """Return whether HEAD names a commit, as Git sees it; False when it is unborn.
 
         Asked of Git: GitPython says no for a HEAD it cannot parse or whose commit
@@ -1564,7 +1603,7 @@ class GitReader:
             One sentence without its full stop, or None when HEAD has a commit
             or no branch or tag has one.
         """
-        if self._head_is_born():
+        if self.head_is_born():
             return None
         other = self._ref_with_commits()
         if other is None:
@@ -2108,7 +2147,7 @@ class GitReader:
                 ).strip()
             except GitCommandError as exc:
                 raise RepositoryError(
-                    f"Failed to check the excluded path '{path}' on '{rev}'. Detail: {exc}"
+                    f"Failed to check the excluded path '{path}' on '{rev}'. Detail: {_git_error(exc)}"
                 ) from exc
             if not found:
                 unmatched.append(path)
@@ -2135,7 +2174,7 @@ class GitReader:
             out = str(self._git().log("--no-merges", "--format=%ae", "--end-of-options", rev, "--"))
         except GitCommandError as exc:
             raise RepositoryError(
-                f"Failed to read the author addresses on '{rev}'. Detail: {exc}"
+                f"Failed to read the author addresses on '{rev}'. Detail: {_git_error(exc)}"
             ) from exc
         current: dict[str, str] = {}
         accounts_of: dict[str, set[str]] = defaultdict(set)
@@ -2160,11 +2199,13 @@ class GitReader:
             The state.
 
         Raises:
-            RepositoryError: If Git fails, as with a corrupt index or a lock.
+            RepositoryError: If Git fails, as with a corrupt index or a lock, or
+                HEAD names a commit that is missing.
         """
         try:
             return self._read_state()
         except GitCommandError as exc:
+            self.head_is_born()  # raises the damaged-repository error when HEAD is
             raise RepositoryError(
                 f"Git could not read the repository's state: {_git_error(exc)}"
             ) from exc
@@ -2684,14 +2725,8 @@ class GitReader:
             return found
         silence = _Silence(process.proc)
         try:
-            when: datetime.date | None = None
-            pending = b""
-            for chunk in iter(lambda: process.stdout.read(1 << 16), b""):
-                silence.heard()
-                *tokens, pending = (pending + chunk).split(b"\0")
-                when = _record_area_changes(tokens, header_re, when, remaining, found)
-                if not remaining:
-                    break
+            chunks = iter(lambda: process.stdout.read(1 << 16), b"")
+            _areas_from_chunks(chunks, header_re, remaining, found, silence.heard)
         finally:
             # Stop Git once every area is answered.
             silence.stop()
@@ -2992,7 +3027,8 @@ class GitReader:
         if keys:
             _logger.warning(
                 "%s %s set in Git's configuration and not read: Reveille applies only the "
-                "repository's .mailmap, so it can group authors differently from `git shortlog`.",
+                "repository's .mailmap, so it can group authors differently from `git shortlog`. "
+                "To apply it, commit it as .mailmap.",
                 " and ".join(keys),
                 "is" if len(keys) == 1 else "are",
                 extra={"once": True},
@@ -3312,6 +3348,38 @@ class _ChunkedLog:
             self._running.popitem()[1].close()
 
 
+def _split_records(
+    chunks: Iterable[bytes], separator: bytes, heard: Callable[[], None]
+) -> list[bytes]:
+    """Split output read in chunks into records, also where a separator spans two chunks.
+
+    Args:
+        chunks: The output, in the pieces read.
+        separator: What ends each record but the last.
+        heard: Called for each chunk, so a silence watchdog knows Git is writing.
+
+    Returns:
+        The records, the text after the last separator included.
+    """
+    records: list[bytes] = []
+    pieces: list[bytes] = []
+    overlap = len(separator) - 1
+    for chunk in chunks:
+        heard()
+        # The record's last bytes may begin a separator that this chunk ends.
+        tail = pieces[-1][-overlap:] if pieces and overlap else b""
+        if tail:
+            pieces[-1] = pieces[-1][: -len(tail)]
+        parts = (tail + chunk).split(separator)
+        pieces.append(parts[0])
+        if len(parts) > 1:
+            records.append(b"".join(pieces))
+            records.extend(parts[1:-1])
+            pieces = [parts[-1]]
+    records.append(b"".join(pieces))
+    return records
+
+
 class _LogStream:
     """One `git log` read in the background, split into records as it arrives.
 
@@ -3372,16 +3440,8 @@ class _LogStream:
 
     def _split(self) -> None:
         """Read the output to its end, one record per separator."""
-        pieces: list[bytes] = []
-        for chunk in iter(lambda: self._process.proc.stdout.read(1 << 16), b""):
-            self._silence.heard()
-            parts = chunk.split(self._separator)
-            pieces.append(parts[0])
-            if len(parts) > 1:
-                self._records.append(b"".join(pieces))
-                self._records.extend(parts[1:-1])
-                pieces = [parts[-1]]
-        self._records.append(b"".join(pieces))
+        chunks = iter(lambda: self._process.proc.stdout.read(1 << 16), b"")
+        self._records.extend(_split_records(chunks, self._separator, self._silence.heard))
 
     def _drain_stderr(self) -> None:
         """Read Git's error output to its end."""
@@ -3933,11 +3993,11 @@ def _git_directory_of(tree: Path) -> Path | None:
         descriptor = os.open(dotgit, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(descriptor, "rb") as handle:
             line = _gitfile_value(handle.read(_MAX_GITFILE_BYTES))
-    except OSError:
+        if not line.startswith("gitdir: "):
+            return None
+        return (tree / line.removeprefix("gitdir: ")).resolve()
+    except (OSError, RuntimeError):  # Python 3.12 raises RuntimeError for a link loop
         return None
-    if not line.startswith("gitdir: "):
-        return None
-    return (tree / line.removeprefix("gitdir: ")).resolve()
 
 
 def _gitfile_value(raw: bytes) -> str:
@@ -3971,14 +4031,12 @@ def main_worktree_of(tree: Path) -> Path | None:
     if git_directory is None:
         return None
     try:
-        # TODO(git_reader): open with O_NONBLOCK, as `_git_directory_of` does (a FIFO here blocks).
-        with (git_directory / "commondir").open("rb") as handle:
-            line = _gitfile_value(handle.read(_MAX_GITFILE_BYTES))
-    except OSError:
+        line = _gitfile_value(read_regular(git_directory / "commondir", _MAX_GITFILE_BYTES))
+        if not line:
+            return None
+        common = (git_directory / line).resolve()
+    except (OSError, RuntimeError):  # Python 3.12 raises RuntimeError for a link loop
         return None
-    if not line:
-        return None
-    common = (git_directory / line).resolve()
     if not common.is_dir():
         return None  # named, but missing
     return common.parent if common.name == ".git" else common
@@ -4049,6 +4107,15 @@ _GIT_DIR_FILES = (
     "packed-refs",
     "shallow",
     "objects/info/alternates",
+    # Read by `git log` in a sparse checkout, and by `git status` for `state`.
+    "info/sparse-checkout",
+    "info/exclude",
+    "info/attributes",
+    # An operation under way: `git status` reads each to say so.
+    "BISECT_START",
+    "BISECT_LOG",
+    "CHERRY_PICK_HEAD",
+    "rebase-merge/head-name",
 )
 
 #: Larger than any hand-written configuration; refused even as a regular file, since
@@ -4057,7 +4124,7 @@ _MAX_GIT_FILE_BYTES = 8 * 1024 * 1024
 
 #: Files that grow with the repository (a line per ref or shallow boundary): only a pipe
 #: or device is refused, not a size.
-_UNBOUNDED_GIT_DIR_FILES = ("packed-refs", "shallow")
+_UNBOUNDED_GIT_DIR_FILES = ("packed-refs", "shallow", "info/sparse-checkout")
 
 #: Git follows `include.path` at most this deep.
 _MAX_INCLUDE_DEPTH = 10
@@ -4398,8 +4465,8 @@ def _nothing_counted(
     """Explain why no commit was counted: none could be read, or none was in the window.
 
     Args:
-        unreadable: Commits in the window that could not be parsed; with any, it may not
-            be empty.
+        unreadable: Commits that could not be parsed; with any, there may be commits
+            to count.
         dated_after: As `_empty_window`.
         dated_until: As `_empty_window`.
         remedies: As `_empty_window`.
@@ -4411,8 +4478,8 @@ def _nothing_counted(
     if unreadable:
         some = "1 commit" if unreadable == 1 else f"{unreadable:,} commits"
         return RepositoryError(
-            f"No commit was counted, and {some} in the window could not be read, so the "
-            f"window may not be empty.{_try(remedies)}"
+            f"No commit was counted, and {some} could not be read, so there may be "
+            f"commits to count.{_try(remedies)}"
         )
     return _empty_window(dated_after, dated_until, remedies)
 

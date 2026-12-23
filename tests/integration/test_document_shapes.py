@@ -60,7 +60,10 @@ _LEFT_EMPTY = {
         "provenance.limit",  # a number
     },
     "summary": {"repository.exclude_paths", "repository.exclude_commits"},  # strings
-    "brief": {"active_again.list"},  # area names
+    "brief": {
+        "active_again.list",  # area names
+        "repository.exclude_paths",  # strings
+    },
     "state": {
         "conflicted.list",  # paths
         "filters_not_run",  # filter names

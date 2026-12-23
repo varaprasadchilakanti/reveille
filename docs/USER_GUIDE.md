@@ -102,7 +102,8 @@ options. `reveille help [<command>]` prints the same text as `--help`.
 | `--limit` | every one | See [below](#--limit). |
 | `--format` | `html` | `html`, `json` or `csv`. See [Structured Output](#structured-output). |
 | `--deterministic` | off | See [below](#--deterministic). |
-| `--config`, `-c` | `reveille.toml` in the current directory, if present | A TOML file; flags win over it. A discovered file is announced on stderr, and refused if it is a symbolic link (give it with `--config` to use it). See [TOML Configuration Reference](#toml-configuration-reference). |
+| `--config`, `-c` | `reveille.toml` in the current directory, if present | A TOML file; flags given win over it. A discovered file is announced on stderr, and refused if it is a symbolic link (give it with `--config` to use it). See [TOML Configuration Reference](#toml-configuration-reference). |
+| `--no-config` | off | Does not read a `reveille.toml` found in the current directory. |
 | `--verbose` | off | DEBUG diagnostics on stderr; the report is unchanged. |
 | `--quiet`, `-q` | off | No progress lines on stderr. Notes, warnings and errors are still written. |
 
@@ -393,7 +394,10 @@ changed after 90 or more days without a commit, and tags whose commit lies in th
 nobody and gives no line counts and no measure over time (no Gini or quiet run). It ends with the
 commit it reached, and `reveille brief --from <that commit>` next time gives what changed since. A
 revision that is not an ancestor of the branch is allowed and stated. Between two commits the
-answer depends on nothing else, so it is reproducible without `--deterministic`.
+answer depends on nothing else, so it is reproducible without `--deterministic`. When
+`--exclude-author` or `--exclude-path` left commits out, a line says so: the paths, and the number
+of author values, never the authors (JSON: `repository.exclude_authors_count` and
+`repository.exclude_paths`).
 
 Area paths and tag names come from the repository and can name people (`users/jsmith/`). With one
 or two people, the counts can identify someone.
@@ -544,8 +548,8 @@ runs Reveille is kept, and decides instead. A Git command running when the signa
 the signal was sent to Reveille alone and not to its process group (checked on Linux; not run on
 Windows). `repos` stops the Git of every read under way and exits without waiting for them.
 
-With `--format json`, `summary`, `brief`, `state`, `who-changed`, `repos` and `capabilities`
-write each stderr message as one JSON object per line, `{"level": "error", "message": "..."}`
+With `--format json`, `summary`, `brief`, `state`, `who-changed`, `changed-with`, `repos` and
+`capabilities` write each stderr message as one JSON object per line, `{"level": "error", "message": "..."}`
 (levels `error`, `warning` and `note`, and `debug` with `--verbose`), so a program can read why there
 is no answer without reading prose. A negative answer (exit 1) is written at level `error` too; the
 exit code says which it is. An error in the command line itself (an unknown option, a
@@ -616,7 +620,8 @@ For an agent, or a person, starting work, the commands go in this order:
    since a commit seen before. Its `analysed_commit` is the `--from` for the next brief; after
    `--until <date>`, start the next with `--since` the day after. With no tag on the branch it
    exits 2; give `--since <YYYY-MM-DD>` instead.
-3. `reveille who-changed <path> --format json`, before changing a file or directory: whom to ask.
+3. `reveille who-changed <path> --format json`, before changing a file or directory: who changed it,
+   not who knows or owns it.
 
 `brief` and `state` name nobody, and `repos` lists repositories, never people.
 
@@ -695,7 +700,8 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
 - The scoring fields are present only with `--ranking`. `rank` (table order: by commits, or by
   score with `--ranking`) is always present. The raw commit list is not included.
 
-**CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly.
+**CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly;
+written to stdout (`-o -`) it has no mark, so a pipe gets plain UTF-8.
 Columns: `rank`, `name`, `email`, `commits`, `lines_added`, `lines_deleted`, `net_lines`,
 `active_days`, `last_commit_date`, `co_authored_commits`, then `automated` (`true` for a `[bot]`
 identity, the rule `derived.automated_accounts` counts by), always last. With `--ranking`,
@@ -749,13 +755,16 @@ without `--force` (exit 2).
 
 A configuration file holds the parameters of a regular run. Pass its path with `--config`, or name
 it `reveille.toml` in the directory you run from. Reveille loads that file unasked and announces it
-on stderr with every setting applied, because the directory may belong to someone else. A discovered file's
+on stderr with every setting applied, and with what it turns on or leaves out (the ranking, authors
+by area, excluded authors), because the directory may belong to someone else. `--no-config` ignores
+it. A discovered file's
 `output` must stay inside the repository, end in `.html` (the JSON and CSV names follow from it),
 and replace nothing but a Reveille report; otherwise the run exits 2, and `--output` writes there
 instead. An output path inside a Git directory is refused (exit 2) from the file or a flag. A
 discovered `reveille.toml` that is a symbolic link is not read (exit 2); give it with `--config` to
 use it. Only `generate` reads a `reveille.toml`. All sections and keys are optional; an absent key
-takes the default, and a flag beats the file. A table or key Reveille does not read, such as a
+takes the default. A flag beats the file where the flag is given; no flag switches off `[areas]
+enabled` or clears a list of exclusions, so use `--no-config` or `--config` with another file. A table or key Reveille does not read, such as a
 misspelling, has no effect and is named in one stderr note (the first ten, then a count). The exit
 is unchanged, so a file written for another version still works.
 
@@ -1115,9 +1124,9 @@ many). `--exclude-author` removes an author's commits from every figure.
 **"No commits found", exit 1.** No non-merge commit falls in the window on the analysed branch.
 Check `--since`, `--until` and `--branch`; the branch defaults to the one checked out.
 
-**"No commit was counted, and N commits in the window could not be read", exit 2.** None that
-was read is in the window, and some in it could not be read (stderr says why), so the window may
-not be empty. `git log --format='%an <%ae> %ct'` shows the author fields Git holds.
+**"No commit was counted, and N commits could not be read", exit 2.** No commit that was read is
+counted, and some could not be read (stderr says why), so there may be commits to count.
+`git log --format='%an <%ae> %ct'` shows the author fields Git holds.
 
 **"Git could not be started", exit 2.** No `git` is on `PATH`, it cannot run, or Git's own
 configuration is broken; the message says which. Reveille runs the first `git` on `PATH` and asks

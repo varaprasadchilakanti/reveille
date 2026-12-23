@@ -15,6 +15,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Added
 
+- `generate --no-config` ignores a `reveille.toml` in the current directory. No flag could switch
+  off `[areas] enabled` or clear a file's exclusions. The notice for a discovered file now also
+  says what it turns on or leaves out: the ranking, authors by area, excluded authors.
+  The file `reveille init` writes no longer says flags always take precedence over it.
 - `--exclude-commit <id>` and `--exclude-commits-file <file>` leave commits out of every figure,
   such as a reformat whose changed lines would otherwise count as churn. The file is read in the
   format of Git's `blame.ignoreRevsFile`, so a `.git-blame-ignore-revs` listing commit IDs works
@@ -27,21 +31,77 @@ before 0.8.0 predate the convention and are left as they were released.
   shallow clone's oldest commit, are left out and counted. It takes the filters of `summary`, `--exclude-path` and `--exclude-commit`
   included.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
-  in `generate`, `repository.exclude_commits` and `repository.commits_excluded_by_id` in
-  `summary`, and the `changed-with` document. Every 1.3 field is unchanged.
+  in `generate`, `repository.exclude_authors_count`, `repository.exclude_commits` and
+  `repository.commits_excluded_by_id` in `summary`, `repository.exclude_authors_count` and
+  `repository.exclude_paths` in `brief`, and the `changed-with` document. Every 1.3 field is
+  unchanged.
 
 ### Changed
 
+- The report's fourth series colour is `#A34A84`, a purple, in place of `#8E5572`, whose low
+  chroma could read as grey beside the neutral "Other" slice. The palette test now holds every
+  series to a chroma floor.
 - The README leads with when Reveille helps, its privacy and security properties, and what an agent
   receives, before what it is not.
 
 ### Fixed
 
+- A named pipe or device at `info/sparse-checkout`, `info/exclude`, `info/attributes` or an
+  operation's file (`BISECT_START`, `BISECT_LOG`, `CHERRY_PICK_HEAD`, `rebase-merge/head-name`)
+  made Git wait until Reveille's time limit, up to 300 seconds. It is now refused at once (exit 2),
+  as such a file already was at `config` or `HEAD`. One in a working tree's `.gitignore` or
+  `.gitattributes` still waits for `state`'s 120-second limit.
+- A Ctrl-C while the command was loading printed a Python traceback. The installed `reveille`
+  and `reile` commands now load the CLI where a Ctrl-C ends the process by the signal, as later
+  in a run; one in the first few hundredths of a second, while Python starts and the package
+  loads, still can.
+- `persistent-https://` and `git+https://` remote URLs kept their user part, which can be a token,
+  in the report; like `https://`, they now drop it.
+- A named pipe at `.git/commondir`, as a copied or unpacked repository can hold, made `generate`,
+  `init`, `repos`, `who-changed` and `changed-with` wait for ever, past the 300-second limit. It is
+  now read without waiting: `generate` exits 2 naming the file, and `repos` reports the row as not
+  read.
+- A `.git` that is a symbolic link to itself made `repos` stop with a defect message and no rows;
+  it is now one row not read.
+- `changed-with` on a path inside a nested repository suggested `reveille who-changed`; it now
+  suggests `reveille changed-with`.
+- `brief` on a repository whose HEAD names a missing commit exited 1, saying the branch had no
+  commits and to name it with `--branch`, and `state` gave Git's line. Both now exit 2 and say the
+  repository is damaged, as `summary`, `generate` and `validate` do.
+- Three Git failures (checking `--exclude-path`, `--exclude-author` and automated addresses)
+  printed Git's whole command and output, which could hold author addresses. They now give Git's
+  first error line, as other failures do.
+- `state` printed `Working tree: .` when the only change was a conflicted file; it now counts
+  conflicted files.
+- "No commit was counted, and N commits could not be read" no longer speaks of a window, which
+  `validate` does not have.
+- `repos` no longer suggests a larger `--depth` at the largest accepted, 3; it suggests searching
+  a directory nearer the repositories.
+- The `--exclude-commit` count now says that an ID not counted may not be in the history.
+- USER_GUIDE: `changed-with` writes JSON-line stderr under `--format json`; CSV written to stdout
+  has no byte-order mark.
+- `summary` did not say that `--exclude-author` had left commits out, so a summary passed on read
+  as one of the whole history. Its text and Markdown now say how many values were given, and the
+  JSON has `repository.exclude_authors_count`; as in `generate`, the values are not written.
+- `brief` with `--exclude-author` or `--exclude-path` did not say so either. It now states what it
+  left out: the paths, and the number of author values, never the authors.
+- `changed-with` could miss the end of a commit where Git's output was read in two pieces, so on a
+  history over about 64 KiB of names it counted fewer commits and listed parts of its own output
+  as paths. It now reads each commit whole.
+- `changed-with` said "No other file changed in the same commits" when every commit was left out
+  (each changed more than 50 files, or was a shallow clone's oldest). It now says no commit was
+  counted, with `git fetch --unshallow` or a wider window as the remedy.
+- A symbolic link given as `--output` was refused only after the history was read and the report
+  built; it is now refused before the read.
+- `brief` could credit a directory whose name begins with a line feed to the directory of the same
+  name without it, when dating when an area was last active.
+- The warning that `mailmap.file` or `mailmap.blob` is not read now says to commit the file as
+  `.mailmap` to apply it.
 - With `--hide-emails`, the warning that an `--exclude-author` value matched more than one address
   listed those addresses on stderr, where a CI log keeps them. It now gives their number.
 - `brief`'s text and Markdown repeated each `--exclude-author` value in the `Next:` command, so
-  a brief passed on showed whom was left out. With `--exclude-author` given, no `Next:` command is
-  printed; the JSON's `analysed_commit` is still the `--from` for the next brief.
+  a brief passed on showed whom was left out. With `--exclude-author` given, the `Next:` command
+  leaves the values out and ends ", adding your --exclude-author options".
 - The hotspot and file-type charts showed ` lead`, `lead` and `lead ` as one bar, and a tab or
   line break in a path as a space. Each path is now its own bar: a backslash is doubled, a tab,
   carriage return or line feed is written `\t`, `\r` or `\n`, and a path with a space at either

@@ -88,7 +88,7 @@ def test_the_next_brief_runs_where_the_first_did(layout: Path, output_format: st
 
 
 @pytest.mark.parametrize("output_format", ["text", "markdown"])
-def test_no_next_brief_repeats_whom_was_excluded(layout: Path, output_format: str) -> None:
+def test_the_next_brief_does_not_repeat_whom_was_excluded(layout: Path, output_format: str) -> None:
     """A pasted brief would show whom was left out; the JSON never carried it either."""
     first = CliRunner().invoke(
         app,
@@ -100,7 +100,8 @@ def test_no_next_brief_repeats_whom_was_excluded(layout: Path, output_format: st
     assert first.exit_code == ExitCode.SUCCESS, first.stderr
 
     assert "Ana" not in first.stdout
-    assert "Next:" not in first.stdout
+    assert "--exclude-author options" in first.stdout
+    assert "--repo" in first.stdout.split("Next:")[1]
 
 
 def test_a_brief_from_here_suggests_no_options(
