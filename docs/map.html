@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reveille map</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e2,#141519);--ink:light-dark(#17160f,#e8e7e1);--soft:light-dark(#5b574f,#a09b91);--panel:light-dark(#ffffff,#1e2026);--zone:light-dark(#f2f0eb,#1a1b20);--acc:light-dark(#8a4b12,#e7a05a);--onacc:light-dark(#ffffff,#150b02);--rule:light-dark(#cbc6bc,#34363d)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12px;font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;max-width:64ch}
+.meta{color:var(--soft);font-size:14px}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:var(--ink);padding:10px max(5vw,16px)}
+nav a{flex:none;color:var(--bg);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:4px}
+nav a:hover,nav a:focus-visible{background:var(--acc);color:var(--onacc);outline:none}
+section{border-top:1px solid var(--rule)}
+figure{margin:18px 0 0;background:var(--panel);border-radius:6px;padding:clamp(10px,2vw,22px);overflow-x:auto}
+figure svg{display:block;width:100%;height:auto;min-width:640px;color:var(--ink);font-family:inherit}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 28px;margin-top:18px}
+.notes p{margin:0;font-size:15px}
+.notes b{color:var(--acc)}
+svg .box{fill:var(--panel);stroke:currentColor;stroke-width:1.4}
+svg .zone{fill:var(--zone);stroke:var(--rule);stroke-width:1}
+svg .hot{fill:var(--acc);stroke:var(--acc)}
+svg .line{stroke:currentColor;fill:none;stroke-width:1.4}
+svg .dash{stroke:currentColor;fill:none;stroke-width:1.2;stroke-dasharray:5 4}
+svg .no{stroke:var(--acc);fill:none;stroke-width:2;stroke-dasharray:6 4}
+svg text{fill:currentColor;font-size:13px}
+svg .t{font-weight:700;font-size:14px}
+svg .s{fill:var(--soft);font-size:12px}
+svg .w{fill:var(--onacc);font-weight:700}
+svg .acc{fill:var(--acc);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--panel)}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--soft);font-weight:600}
+code{font-size:.92em;overflow-wrap:anywhere}
+.tbl{overflow-x:auto;margin-top:18px;border-radius:6px}
+footer{color:var(--soft);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft)}}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>Reveille, drawn</h1>
+<p class="lead">A command-line program that reads a local Git repository's history and writes one self-contained HTML report, or answers one question about it as text or JSON. It works offline, does not change Git data, and starts no program a repository names.</p>
+<p class="meta">State as of 23 Dec 2026, branch <code>fix/stability-2026-12-23</code>. The same facts as prose: <code>docs/ARCHITECTURE.md</code>. Open this file in any browser; it needs nothing else.</p>
+</div></header>
+
+<nav aria-label="Sections">
+<a href="#repo">The repository</a><a href="#layers">Layers</a><a href="#commands">Commands</a><a href="#read">One read</a><a href="#exit">Exit codes</a><a href="#bounds">Boundaries</a><a href="#people">People</a><a href="#gate">The gate</a><a href="#look">Where to look</a>
+</nav>
+
+<section id="repo" class="band"><div class="wrap">
+<h2>The repository: one package, its docs, its tests</h2>
+<p>One Python package, <code>reveille</code>, under <code>src/reveille/</code>, built with Poetry. The reasons for its decisions are in <code>docs/adr/</code>, one file per decision (0001 to 0038). Tests are in <code>tests/</code>, split into unit and integration.</p>
+<figure>
+<svg viewBox="0 0 1180 470" role="img" aria-label="src/reveille holds cli.py, services, domain and adapters, with small support modules, templates and the vendored chart bundle; around it sit docs, tests, scripts and the root files.">
+<rect class="zone" x="20" y="20" width="1140" height="300" rx="8"/>
+<text class="t" x="40" y="48">src/reveille/ &#8212; the program</text>
+<rect class="box" x="48" y="66" width="250" height="110" rx="6"/>
+<text class="t" x="66" y="92">cli.py</text>
+<text class="s" x="66" y="114">Typer: options, messages,</text>
+<text class="s" x="66" y="132">exit codes, output paths</text>
+<rect class="box" x="322" y="66" width="250" height="110" rx="6"/>
+<text class="t" x="340" y="92">services/report.py</text>
+<text class="s" x="340" y="114">one function per command;</text>
+<text class="s" x="340" y="132">reads, then hands to render</text>
+<rect class="hot" x="596" y="66" width="250" height="110" rx="6"/>
+<text class="w" x="614" y="92">domain/</text>
+<text class="w" x="614" y="114" style="font-weight:400;font-size:12px">models, summary, brief, state,</text>
+<text class="w" x="614" y="132" style="font-weight:400;font-size:12px">ranking, areas, cochange, &#8230;</text>
+<rect class="box" x="870" y="66" width="262" height="110" rx="6"/>
+<text class="t" x="888" y="92">adapters/</text>
+<text class="s" x="888" y="114">git_reader.py &#8212; GitPython, git</text>
+<text class="s" x="888" y="132">renderer.py &#8212; Jinja2, Plotly</text>
+<text class="t" x="48" y="214">support modules</text>
+<text x="48" y="238">config.py &#183; exceptions.py &#183; git_directory.py &#183; nofollow.py &#183; replacing.py &#183; undecoded.py</text>
+<text x="48" y="260">init.py &#183; capabilities.py &#183; agent_guide.py</text>
+<text class="t" x="700" y="214">shipped with the package</text>
+<text x="700" y="238">templates/report.html.j2</text>
+<text x="700" y="260">vendor/ &#8212; plotly.js cartesian bundle + notices</text>
+<text class="s" x="48" y="298">Each framework is imported by one module only; tests/unit/test_layering.py checks it.</text>
+<rect class="zone" x="20" y="340" width="1140" height="110" rx="8"/>
+<text class="t" x="40" y="368">around it</text>
+<text x="40" y="396">docs/ &#8212; ARCHITECTURE, USER_GUIDE, PLAYBOOK, COMPLIANCE, adr/, images/</text>
+<text x="40" y="418">tests/ &#8212; unit/ and integration/ &#183; scripts/ &#8212; vendor_plotly.py, co_change_replay.py</text>
+<text x="40" y="440">.github/ &#8212; workflows, templates</text>
+<text x="660" y="396">root &#8212; README, CHANGELOG, AGENTS.md, llms.txt</text>
+<text x="660" y="418">SECURITY, PRIVACY, CONTRIBUTING, CLA, RELEASE, LICENSE</text>
+<text x="660" y="440">pyproject.toml, poetry.lock, Makefile, reveille.toml</text>
+</svg>
+<figcaption>Work inside <code>src/reveille/</code>; the rest documents it, tests it or ships it.</figcaption>
+</figure>
+<div class="notes">
+<p><b>One package.</b> Installed from PyPI as <code>reveille</code>; the command is <code>reveille</code>. Runtime dependencies: Typer, GitPython, Jinja2, Plotly, Pydantic.</p>
+<p><b>Start here.</b> <code>README.md</code> for a person, <code>llms.txt</code> and <code>reveille skill</code> for an agent, <code>AGENTS.md</code> for a contributor's agent.</p>
+<p><b>Decisions.</b> <code>docs/adr/README.md</code> indexes them. A merged ADR is not edited; a changed decision gets a new one.</p>
+</div>
+</div></section>
+
+<section id="layers" class="band"><div class="wrap">
+<h2>Layers: dependencies point inward</h2>
+<p>The command line calls a service; the service reads through the Git adapter, computes in the domain and writes through the renderer. The domain imports no I/O and no presentation framework, with one exception: <code>domain/ranking.py</code> imports <code>RankingWeights</code> from <code>config.py</code>, which uses Pydantic.</p>
+<figure>
+<svg viewBox="0 0 1180 300" role="img" aria-label="cli.py calls services, services call domain; adapters depend on domain; config is imported by domain for ranking weights.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="40" y="60" width="200" height="90" rx="6"/>
+<text class="t" x="140" y="98" text-anchor="middle">cli.py</text>
+<text class="s" x="140" y="120" text-anchor="middle">Typer only here</text>
+<rect class="box" x="330" y="60" width="200" height="90" rx="6"/>
+<text class="t" x="430" y="98" text-anchor="middle">services/</text>
+<text class="s" x="430" y="120" text-anchor="middle">no framework</text>
+<rect class="hot" x="620" y="60" width="200" height="90" rx="6"/>
+<text class="w" x="720" y="98" text-anchor="middle">domain/</text>
+<text class="w" x="720" y="120" text-anchor="middle" style="font-weight:400;font-size:12px">no I/O</text>
+<rect class="box" x="910" y="60" width="230" height="90" rx="6"/>
+<text class="t" x="1025" y="98" text-anchor="middle">adapters/</text>
+<text class="s" x="1025" y="120" text-anchor="middle">GitPython &#183; Jinja2 &#183; Plotly</text>
+<path class="line" d="M240 105H326" marker-end="url(#a)"/>
+<path class="line" d="M530 105H616" marker-end="url(#a)"/>
+<path class="line" d="M910 105H824" marker-end="url(#a)"/>
+<path class="dash" d="M430 150V210H1025V154" marker-end="url(#a)"/>
+<text class="s" x="560" y="230">services call the adapters directly; no interface classes</text>
+<rect class="box" x="620" y="230" width="200" height="50" rx="6"/>
+<text class="t" x="720" y="260" text-anchor="middle">config.py</text>
+<path class="dash" d="M720 230V154" marker-end="url(#a)"/>
+<text class="s" x="740" y="196">ranking weights</text>
+</svg>
+<figcaption>An arrow reads "imports". The adapters depend on the domain's models; the domain imports neither adapter.</figcaption>
+</figure>
+<div class="notes">
+<p><b>Checked, not described.</b> <code>tests/unit/test_layering.py</code> imports each layer in a fresh interpreter and asserts which frameworks are loaded.</p>
+<p><b>Another source or format</b> means one more adapter; the domain and services do not change.</p>
+<p><b>Errors cross as one type.</b> Everything raised across a boundary descends from <code>ReveilleError</code>; the CLI maps each subclass to an exit code.</p>
+</div>
+</div></section>
+
+<section id="commands" class="band"><div class="wrap">
+<h2>Commands: one report, six questions, four helpers</h2>
+<p>Every question command prints text by default and JSON with <code>--format json</code>; under JSON, stderr is one JSON object per line. Only <code>generate</code> reads a <code>reveille.toml</code>.</p>
+<figure>
+<svg viewBox="0 0 1180 300" role="img" aria-label="Three groups: generate writes a report file; summary, brief, state, repos, who-changed and changed-with answer one question; init, validate, capabilities and skill help set up.">
+<rect class="zone" x="20" y="20" width="330" height="260" rx="8"/>
+<text class="t" x="40" y="50">A report file</text>
+<rect class="hot" x="40" y="70" width="290" height="60" rx="6"/>
+<text class="w" x="60" y="105">generate</text>
+<text class="s" x="40" y="160">HTML (default), JSON or CSV</text>
+<text class="s" x="40" y="182">ranking only with --ranking</text>
+<text class="s" x="40" y="204">reads reveille.toml; --no-config skips it</text>
+<rect class="zone" x="370" y="20" width="460" height="260" rx="8"/>
+<text class="t" x="390" y="50">One question, text or JSON</text>
+<text x="390" y="84"><tspan class="acc">summary</tspan> &#8212; the history in a few lines</text>
+<text x="390" y="112"><tspan class="acc">brief</tspan> &#8212; what changed since a tag, commit or date</text>
+<text x="390" y="140"><tspan class="acc">state</tspan> &#8212; branch, work in progress, latest tag</text>
+<text x="390" y="168"><tspan class="acc">repos</tspan> &#8212; which repositories are active or quiet</text>
+<text x="390" y="196"><tspan class="acc">who-changed</tspan> &#8212; who changed a path</text>
+<text x="390" y="224"><tspan class="acc">changed-with</tspan> &#8212; files changed in the same commits</text>
+<text class="s" x="390" y="258">All but who-changed name no one.</text>
+<rect class="zone" x="850" y="20" width="310" height="260" rx="8"/>
+<text class="t" x="870" y="50">Set up and describe</text>
+<text x="870" y="84"><tspan class="acc">init</tspan> &#8212; writes reveille.toml</text>
+<text x="870" y="112"><tspan class="acc">validate</tspan> &#8212; can it be read?</text>
+<text x="870" y="140"><tspan class="acc">capabilities</tspan> &#8212; what it can do</text>
+<text x="870" y="168"><tspan class="acc">skill</tspan> &#8212; text for an agent</text>
+<text class="s" x="870" y="204">init --mailmap also writes</text>
+<text class="s" x="870" y="224">a .mailmap template</text>
+</svg>
+<figcaption>Run <code>reveille help</code> for the list, or <code>reveille capabilities --format json</code> for the same facts as data.</figcaption>
+</figure>
+<div class="notes">
+<p><b>Filters are shared.</b> <code>--since</code>, <code>--until</code>, <code>--branch</code>, <code>--exclude-author</code>, <code>--exclude-path</code> and <code>--exclude-commit</code> work alike across the reading commands.</p>
+<p><b>Shapes are versioned.</b> Each JSON document carries <code>schema_version</code>; <code>tests/integration/document_shapes.json</code> records every key.</p>
+<p><b>Agents.</b> <code>reveille skill</code> prints the lines to put in an agent's instructions file.</p>
+</div>
+</div></section>
+
+<section id="read" class="band"><div class="wrap">
+<h2>One read: from Git to a report</h2>
+<p><code>generate</code> runs up to four stages; each question command calls its own function in <code>services/report.py</code> and skips ranking and rendering. Merge commits are excluded throughout, so counts are lower than a raw <code>git log</code>.</p>
+<figure>
+<svg viewBox="0 0 1180 250" role="img" aria-label="git rev-list lists commits, git log --numstat reads them in chunks, the domain aggregates by identity, ranking is optional, the renderer writes one file.">
+<defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="50" width="200" height="100" rx="6"/>
+<text class="t" x="40" y="80">git rev-list</text>
+<text class="s" x="40" y="102">--no-merges: the</text>
+<text class="s" x="40" y="120">commits to count</text>
+<rect class="box" x="250" y="50" width="220" height="100" rx="6"/>
+<text class="t" x="270" y="80">git log --numstat</text>
+<text class="s" x="270" y="102">in chunks, up to eight</text>
+<text class="s" x="270" y="120">processes; co-author trailers</text>
+<rect class="hot" x="500" y="50" width="210" height="100" rx="6"/>
+<text class="w" x="520" y="80">aggregate</text>
+<text class="w" x="520" y="102" style="font-weight:400;font-size:12px">by lower-cased address,</text>
+<text class="w" x="520" y="120" style="font-weight:400;font-size:12px">after .mailmap</text>
+<rect class="box" x="740" y="50" width="190" height="100" rx="6"/>
+<text class="t" x="760" y="80">rank</text>
+<text class="s" x="760" y="102">only with --ranking;</text>
+<text class="s" x="760" y="120">a documented weighting</text>
+<rect class="box" x="960" y="50" width="200" height="100" rx="6"/>
+<text class="t" x="980" y="80">render</text>
+<text class="s" x="980" y="102">one HTML file, or</text>
+<text class="s" x="980" y="120">JSON or CSV</text>
+<path class="line" d="M220 100H246" marker-end="url(#b)"/>
+<path class="line" d="M470 100H496" marker-end="url(#b)"/>
+<path class="line" d="M710 100H736" marker-end="url(#b)"/>
+<path class="line" d="M930 100H956" marker-end="url(#b)"/>
+<text class="s" x="20" y="196">Every Git call goes through GitReader._git(), which pins settings so that a repository's own configuration does not start a program or fetch.</text>
+<text class="s" x="20" y="218">The chart bundle is embedded; the report loads no CDN, web font or remote image.</text>
+</svg>
+<figcaption>Reading history: <code>docs/ARCHITECTURE.md</code>, "The pipeline"; ADRs 0019 and 0033.</figcaption>
+</figure>
+<div class="notes">
+<p><b>Identity.</b> One person is one lower-cased address after <code>.mailmap</code> (ADR 0002); GitHub noreply addresses fold on the account number.</p>
+<p><b>Only the repository's own mailmap</b> is read; <code>mailmap.file</code> and <code>mailmap.blob</code> are not (ADR 0038).</p>
+<p><b>Repeatable.</b> <code>--deterministic</code> fixes the clock, so the same history gives a byte-identical report.</p>
+</div>
+</div></section>
+
+<section id="exit" class="band"><div class="wrap">
+<h2>Exit codes: an answer, a negative answer, or no answer</h2>
+<p><code>cli.ExitCode</code> is part of the public contract, split as <code>grep</code> and <code>diff</code> split theirs, so a CI job can accept an empty window and fail on an unreadable repository.</p>
+<figure>
+<svg viewBox="0 0 1180 190" role="img" aria-label="Exit 0 ran and the answer is yes; exit 1 ran and the answer is no; exit 2 could not run. A signal exits 128 plus its number.">
+<rect class="hot" x="20" y="30" width="360" height="110" rx="6"/>
+<text class="w" x="40" y="68" style="font-size:22px">0</text>
+<text class="w" x="40" y="96">ran; the answer is yes</text>
+<text class="w" x="40" y="118" style="font-weight:400;font-size:12px">a report written, commits found</text>
+<rect class="box" x="410" y="30" width="360" height="110" rx="6"/>
+<text class="t" x="430" y="68" style="font-size:22px">1</text>
+<text class="t" x="430" y="96">ran; the answer is no</text>
+<text class="s" x="430" y="118">an empty window, no matching commit</text>
+<rect class="box" x="800" y="30" width="360" height="110" rx="6"/>
+<text class="t" x="820" y="68" style="font-size:22px">2</text>
+<text class="t" x="820" y="96">could not run</text>
+<text class="s" x="820" y="118">bad option or config, damaged repository</text>
+<text class="s" x="20" y="174">A run stopped by a signal exits 128 plus its number: 130 for Ctrl-C, 143 for SIGTERM. stderr says why; the code never does.</text>
+</svg>
+<figcaption>Finer causes go to stderr; a code per cause would break callers that branch on the numbers.</figcaption>
+</figure>
+</div></section>
+
+<section id="bounds" class="band"><div class="wrap">
+<h2>Boundaries: what it reads, and what it does not touch</h2>
+<p>Three properties constrain nearly every decision; breaking one changes what the product is.</p>
+<figure>
+<svg viewBox="0 0 1180 290" role="img" aria-label="Reveille reads the repository through pinned Git calls and writes one file outside .git; it does not write into .git, does not open a network connection and does not run a program the repository names.">
+<defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="zone" x="20" y="20" width="440" height="250" rx="8"/>
+<text class="t" x="40" y="50">the repository</text>
+<rect class="box" x="40" y="70" width="190" height="80" rx="6"/>
+<text class="t" x="58" y="100">.git/</text>
+<text class="s" x="58" y="122">history, refs, config</text>
+<rect class="box" x="250" y="70" width="190" height="80" rx="6"/>
+<text class="t" x="268" y="100">working tree</text>
+<text class="s" x="268" y="122">default report path</text>
+<rect class="hot" x="560" y="95" width="200" height="90" rx="6"/>
+<text class="w" x="660" y="135" text-anchor="middle">reveille</text>
+<text class="w" x="660" y="157" text-anchor="middle" style="font-weight:400;font-size:12px">pinned Git calls</text>
+<path class="line" d="M230 110C400 110 420 130 556 130" marker-end="url(#c)"/>
+<text class="s" x="300" y="176">reads</text>
+<path class="line" d="M560 170C470 200 400 190 345 154" marker-end="url(#c)"/>
+<text class="s" x="420" y="214">writes one file</text>
+<rect class="box" x="860" y="30" width="300" height="60" rx="6"/>
+<text class="t" x="878" y="66">no write into .git</text>
+<rect class="box" x="860" y="110" width="300" height="60" rx="6"/>
+<text class="t" x="878" y="146">no network connection</text>
+<rect class="box" x="860" y="190" width="300" height="60" rx="6"/>
+<text class="t" x="878" y="226">no program the repository names</text>
+<path class="no" d="M760 120H856"/><path class="no" d="M760 140H856"/><path class="no" d="M760 160C800 160 820 220 856 220"/>
+</svg>
+<figcaption>The dashed lines are what Reveille does not do. A test fails if a Git call bypasses the pinned runner; ADRs 0019, 0036 and 0037.</figcaption>
+</figure>
+<div class="notes">
+<p><b>Offline.</b> A partial clone is refused, because Git would fetch missing objects. A test asserts the template references no remote host.</p>
+<p><b>Output.</b> Never inside a Git directory; a symbolic link or a file that is not a Reveille report is not replaced (ADR 0037).</p>
+<p><b>Damaged or hostile files.</b> A named pipe or device in place of a configuration file, a <code>.git</code> file or <code>commondir</code> is refused or reported, not waited on; Git's own reads stop at a time limit.</p>
+</div>
+</div></section>
+
+<section id="people" class="band"><div class="wrap">
+<h2>People: counts of commits, not a measure of anyone</h2>
+<p>The contributor ranking measures volume and regularity of commits. It is not a measure of contribution, productivity or value, and is off unless asked for. Commit concentration is not a bus factor.</p>
+<figure>
+<svg viewBox="0 0 1180 200" role="img" aria-label="By default no ranking; with --ranking a score with stated limits; --hide-emails replaces addresses; question commands other than who-changed name no one.">
+<rect class="box" x="20" y="30" width="270" height="130" rx="6"/>
+<text class="t" x="40" y="62">default</text>
+<text class="s" x="40" y="88">contributors by commits,</text>
+<text class="s" x="40" y="108">no score, no tiers</text>
+<rect class="hot" x="310" y="30" width="270" height="130" rx="6"/>
+<text class="w" x="330" y="62">--ranking</text>
+<text class="w" x="330" y="88" style="font-weight:400;font-size:12px">a weighted score of volume and</text>
+<text class="w" x="330" y="108" style="font-weight:400;font-size:12px">regularity, with what it does not</text>
+<text class="w" x="330" y="128" style="font-weight:400;font-size:12px">measure stated in the report</text>
+<rect class="box" x="600" y="30" width="270" height="130" rx="6"/>
+<text class="t" x="620" y="62">--hide-emails</text>
+<text class="s" x="620" y="88">addresses replaced in the</text>
+<text class="s" x="620" y="108">report and in its messages</text>
+<rect class="box" x="890" y="30" width="270" height="130" rx="6"/>
+<text class="t" x="910" y="62">--exclude-author</text>
+<text class="s" x="910" y="88">left out of every figure;</text>
+<text class="s" x="910" y="108">generate and summary give a count</text>
+</svg>
+<figcaption>Wording rules: <code>AGENTS.md</code> and <code>docs/ARCHITECTURE.md</code>, "Ranking". The weights are a documented judgement, not a derived model.</figcaption>
+</figure>
+</div></section>
+
+<section id="gate" class="band"><div class="wrap">
+<h2>The gate: what every change passes</h2>
+<p><code>make ci</code> runs the lot; the coverage floor is 90%. A new test counts once it has been seen failing with the behaviour it protects broken.</p>
+<figure>
+<svg viewBox="0 0 1180 150" role="img" aria-label="check-lock, check-version, check-packaging, lint, typecheck, test, precommit, in order.">
+<defs><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g>
+<rect class="box" x="20" y="40" width="140" height="60" rx="6"/><text class="t" x="90" y="76" text-anchor="middle">check-lock</text>
+<rect class="box" x="185" y="40" width="140" height="60" rx="6"/><text class="t" x="255" y="76" text-anchor="middle">check-version</text>
+<rect class="box" x="350" y="40" width="150" height="60" rx="6"/><text class="t" x="425" y="76" text-anchor="middle">check-packaging</text>
+<rect class="box" x="525" y="40" width="120" height="60" rx="6"/><text class="t" x="585" y="76" text-anchor="middle">lint</text>
+<rect class="box" x="670" y="40" width="140" height="60" rx="6"/><text class="t" x="740" y="76" text-anchor="middle">typecheck</text>
+<rect class="hot" x="835" y="40" width="140" height="60" rx="6"/><text class="w" x="905" y="76" text-anchor="middle">test</text>
+<rect class="box" x="1000" y="40" width="160" height="60" rx="6"/><text class="t" x="1080" y="76" text-anchor="middle">precommit</text>
+<path class="line" d="M160 70H181" marker-end="url(#d)"/><path class="line" d="M325 70H346" marker-end="url(#d)"/><path class="line" d="M500 70H521" marker-end="url(#d)"/><path class="line" d="M645 70H666" marker-end="url(#d)"/><path class="line" d="M810 70H831" marker-end="url(#d)"/><path class="line" d="M975 70H996" marker-end="url(#d)"/>
+</g>
+<text class="s" x="20" y="132">ruff (with docstring rules) &#183; mypy --strict &#183; pytest -n auto &#183; every pre-commit hook over every file</text>
+</svg>
+<figcaption>Commands and what each checks: <code>AGENTS.md</code> and the <code>Makefile</code>.</figcaption>
+</figure>
+<div class="notes">
+<p><b>Commits.</b> Conventional Commits; signed; the body says what was verified. Contributors sign the CLA and sign off under the DCO (ADR 0011).</p>
+<p><b>The lock file</b> is generated by Poetry and never edited or merged by hand.</p>
+<p><b>Releases</b> follow <code>RELEASE.md</code>: the tag builds, attests and publishes; the maintainer publishes the drafted Release.</p>
+</div>
+</div></section>
+
+<section id="look" class="band"><div class="wrap">
+<h2>Where to look</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>To change</th><th>Look in</th></tr></thead>
+<tbody>
+<tr><td data-l="To change">An option or a message</td><td data-l="Look in"><code>src/reveille/cli.py</code>; its tests in <code>tests/integration/</code></td></tr>
+<tr><td data-l="To change">What a command computes</td><td data-l="Look in"><code>src/reveille/services/report.py</code>, then the module in <code>domain/</code></td></tr>
+<tr><td data-l="To change">How Git is read</td><td data-l="Look in"><code>src/reveille/adapters/git_reader.py</code>; every call through <code>GitReader._git()</code></td></tr>
+<tr><td data-l="To change">The report's look</td><td data-l="Look in"><code>src/reveille/templates/report.html.j2</code> and <code>adapters/renderer.py</code>; README images from <code>docs/images/make_sample_repository.py</code></td></tr>
+<tr><td data-l="To change">A JSON shape</td><td data-l="Look in"><code>adapters/renderer.py</code>, <code>tests/integration/document_shapes.json</code>, and <code>schema_version</code></td></tr>
+<tr><td data-l="To change">reveille.toml keys</td><td data-l="Look in"><code>src/reveille/config.py</code>; the template in <code>src/reveille/init.py</code></td></tr>
+<tr><td data-l="To change">What an agent is told</td><td data-l="Look in"><code>src/reveille/agent_guide.py</code>, <code>capabilities.py</code> and <code>llms.txt</code></td></tr>
+<tr><td data-l="To change">Why a decision stands</td><td data-l="Look in"><code>docs/adr/</code>; <code>docs/adr/README.md</code> lists them</td></tr>
+<tr><td data-l="To change">How to release</td><td data-l="Look in"><code>RELEASE.md</code> and <code>.github/workflows/</code></td></tr>
+</tbody>
+</table></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p class="meta">Reveille, Apache-2.0 (<code>LICENSE</code>). A drawn companion to <code>docs/ARCHITECTURE.md</code>; when they disagree, the prose and the code win. Redraw this map when the layout, the commands or the contract change.</p>
+</div></footer>
+
+</body>
+</html>

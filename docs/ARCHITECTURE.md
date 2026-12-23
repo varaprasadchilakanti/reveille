@@ -3,7 +3,8 @@
 How Reveille is built and why, for someone about to change the code. A statement that no longer
 holds is a bug: fix it in the same pull request as the code that outdated it.
 
-Use is covered in [USER_GUIDE.md](USER_GUIDE.md), individual decisions in [adr/](adr/).
+Use is covered in [USER_GUIDE.md](USER_GUIDE.md), individual decisions in [adr/](adr/). The same
+structure, drawn: [map.html](map.html), a single file to open in a browser.
 
 ---
 
