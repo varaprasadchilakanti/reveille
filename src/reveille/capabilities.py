@@ -111,6 +111,16 @@ _CAPABILITIES: tuple[dict[str, str], ...] = (
         ),
     },
     {
+        "id": "changed-with",
+        "description": (
+            "Say which files changed in the same commits as one file or directory with "
+            "`reveille changed-with <path>`: each with how many of those commits it "
+            "shared and the latest one, most shared first. It names no one; commits "
+            "that changed more than 50 files are left out and counted. Changing "
+            "together in the past does not show that two files depend on each other."
+        ),
+    },
+    {
         "id": "repos",
         "description": (
             "Say which repositories in a directory are active, quiet or dormant with "
@@ -459,6 +469,7 @@ REPOSITORY_TEXT: dict[str, tuple[str, ...]] = {
         "filters_not_run[]",
     ),
     "summary": ("repository.name", "repository.analysed_branch", "repository.exclude_paths[]"),
+    "changed-with": ("path", "files.list[].path"),
     "who-changed": (
         "path",
         "recently_active[].name",

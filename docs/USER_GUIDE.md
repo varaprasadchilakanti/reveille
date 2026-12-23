@@ -417,6 +417,26 @@ inside a submodule or a nested clone: that history is another repository's, so i
 repository, is found from the commit's tree and refused the same way. Renames are not followed:
 history from before a rename belongs to the old path.
 
+### `reveille changed-with`
+
+```bash
+reveille changed-with src/parser/lexer.c --exclude-path CHANGELOG.md
+```
+
+Takes a path as `who-changed` does (a file or a directory; the repository's root is refused, exit 2)
+and the options of `summary` except `--format markdown`, plus `--limit` (default 10). The answer
+lists the other files that changed in the commits that changed the path, most shared commits first,
+each with how many it shared and the most recent of them (12 characters in text, the full ID in
+JSON), so each line can be checked with `git show`. For a directory, the files inside it are not
+listed. A commit that changed more than 50 files, such as a reformat, a rename sweep or vendored
+code, is left out and counted; files left out by `--exclude-path` still count towards the 50. In a
+shallow clone, the oldest commit is left out and counted too: its parent is not in the clone, so Git
+lists every file in its tree as changed. Renames are read as a deletion and an addition, and are not
+followed. It names no one, and reads no line counts and no file contents. Files that changed
+together did so in the past; that does not show that one depends on the other. A path no commit in
+the window changed is a negative answer (exit 1), and a path inside a submodule is refused as for
+`who-changed`.
+
 ### `reveille repos`
 
 ```bash

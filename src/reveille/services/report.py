@@ -37,6 +37,7 @@ from reveille.config import ReportConfig
 from reveille.domain.areas import who_changed
 from reveille.domain.brief import describe_range
 from reveille.domain.coauthors import co_authors_only
+from reveille.domain.cochange import changed_with
 from reveille.domain.models import (
     SCHEMA_VERSION,
     AnalysisProvenance,
@@ -148,6 +149,57 @@ def who_changed_text(
     Raises:
         EmptyRepositoryError: If no commit in the window changed the path.
     """
+    _reader, tip, commits, window = _commits_changing(config, path, on_notice)
+    return Renderer.who_changed_text(
+        who_changed(path, commits), window, output_format, limit, analysed_commit=tip
+    )
+
+
+def changed_with_text(
+    config: ReportConfig,
+    path: str,
+    output_format: str,
+    limit: int,
+    on_notice: Callable[[str], None] | None = None,
+) -> str:
+    """State which files changed in the commits that changed one path (ADR 0034).
+
+    Names no one. Reads the commits touching the path, then the names of every
+    file each of them changed.
+
+    Args:
+        config: Validated configuration; output settings are unused.
+        path: A repository-relative file or directory, not the root.
+        output_format: "json" or "text".
+        limit: The most files the list carries.
+        on_notice: As for generate_report.
+
+    Raises:
+        EmptyRepositoryError: If no commit in the window changed the path.
+    """
+    reader, tip, commits, window = _commits_changing(config, path, on_notice)
+    history = reader.changed_files([c.sha for c in commits], config.exclude_paths)
+    return Renderer.changed_with_text(
+        changed_with(path, history), window, output_format, limit, analysed_commit=tip
+    )
+
+
+def _commits_changing(
+    config: ReportConfig, path: str, on_notice: Callable[[str], None] | None
+) -> tuple[GitReader, str | None, list[Commit], tuple[datetime.date, datetime.date]]:
+    """Read the commits in the window that changed `path`, with what to say about them.
+
+    Args:
+        config: Validated configuration.
+        path: A repository-relative path, file or directory.
+        on_notice: As for generate_report.
+
+    Returns:
+        The reader, the analysed commit, the commits newest first, and the window.
+
+    Raises:
+        EmptyRepositoryError: If no commit in the window changed the path, with why.
+    """
     reader = GitReader(config.repo_path)
     tip = reader.resolve_head_sha(config.branch)
     cutoff = _today() if config.until is None and not config.deterministic else None
@@ -160,6 +212,7 @@ def who_changed_text(
             until=config.until,
             exclude_authors=config.exclude_authors,
             exclude_paths=config.exclude_paths,
+            exclude_commits=config.exclude_commits,
             dated_until=cutoff,
             line_counts=False,
             path=path,
@@ -182,10 +235,7 @@ def who_changed_text(
         _notify(on_notice, _SHALLOW_NOTE)
     first = min(c.timestamp.date() for c in commits)
     window_end = cutoff if cutoff is not None else _resolve_window_end(config, commits)
-    window = (max(config.since, first) if config.since else first, window_end)
-    return Renderer.who_changed_text(
-        who_changed(path, commits), window, output_format, limit, analysed_commit=tip
-    )
+    return reader, tip, commits, (max(config.since, first) if config.since else first, window_end)
 
 
 def _why_no_commit_changed(
@@ -229,6 +279,7 @@ def _why_no_commit_changed(
                 line_counts=False,
                 path=path,
                 exclude_paths=config.exclude_paths,
+                exclude_commits=config.exclude_commits,
                 report_unmatched=False,
                 co_authors=False,
             )

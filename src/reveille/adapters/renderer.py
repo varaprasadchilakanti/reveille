@@ -45,6 +45,7 @@ from reveille import __version__
 from reveille.domain.areas import AreaStatement, PathAnswer, describe_areas, is_automated
 from reveille.domain.brief import QUIET_DAYS, Brief
 from reveille.domain.coauthors import commits_with_co_authors
+from reveille.domain.cochange import LARGE_COMMIT_FILES, ChangedWith
 from reveille.domain.concentration import commit_concentration, gini_coefficient, lorenz_curve
 from reveille.domain.files import extension_breakdown, generated_churn, hotspots
 from reveille.domain.models import (
@@ -679,6 +680,87 @@ class Renderer:
         return _joined(lines)
 
     @staticmethod
+    def changed_with_text(
+        answer: ChangedWith,
+        window: tuple[datetime.date, datetime.date],
+        output_format: str,
+        limit: int,
+        analysed_commit: str | None = None,
+    ) -> str:
+        """Render which files changed with a path, as JSON or plain lines (ADR 0034).
+
+        Names no one. The list is bounded by `limit` and carries its full total.
+
+        Args:
+            answer: The facts for the path.
+            window: The analysis window.
+            output_format: "json" or "text".
+            limit: The most files the list carries.
+            analysed_commit: The commit the history was read from, if resolved.
+
+        Returns:
+            The answer.
+        """
+        shown = answer.files[:limit]
+        if output_format == "json":
+            return json_text(
+                {
+                    "schema_version": SCHEMA_VERSION,
+                    "document": "changed-with",
+                    "reveille_version": __version__,
+                    "path": answer.path,
+                    "analysed_commit": analysed_commit,
+                    "analysis_since": window[0].isoformat(),
+                    "analysis_until": window[1].isoformat(),
+                    "commits": answer.commits,
+                    "large_commits_left_out": answer.large_commits,
+                    "large_commit_files": LARGE_COMMIT_FILES,
+                    "shallow_boundary_left_out": answer.boundary_commits,
+                    "first_changed": answer.first_changed.isoformat(),
+                    "last_changed": answer.last_changed.isoformat(),
+                    "files": {
+                        "total": len(answer.files),
+                        "truncated": len(answer.files) > limit,
+                        "list": [
+                            {"path": f.path, "commits": f.commits, "last_commit": f.last_commit}
+                            for f in shown
+                        ],
+                    },
+                    "notice": _CHANGED_WITH_NOTICE,
+                },
+                indent=2,
+            )
+
+        counted = answer.commits - answer.large_commits - answer.boundary_commits
+        lines = [
+            f"{_item(answer.path)}: {_counted(answer.commits, 'commit')}, "
+            f"from {answer.first_changed.isoformat()} to {answer.last_changed.isoformat()}, "
+            f"in a window ending {window[1].isoformat()}.",
+        ]
+        if answer.large_commits:
+            lines.append(
+                f"Left out: {_counted(answer.large_commits, 'commit')} that changed more than "
+                f"{LARGE_COMMIT_FILES} files."
+            )
+        if answer.boundary_commits:
+            lines.append(
+                f"Left out: {_counted(answer.boundary_commits, 'commit')} at the shallow "
+                "clone's edge, whose parent is not here, so Git lists its whole tree."
+            )
+        if shown:
+            lines.append(f"Changed in the same commits, of {counted:,}:")
+            lines.extend(
+                f"- {_item(f.path)}: {f.commits:,}, last in {f.last_commit[:12]}" for f in shown
+            )
+            rest = len(answer.files) - len(shown)
+            if rest:
+                lines.append(f"and {_counted(rest, 'more file')}.")
+        else:
+            lines.append("No other file changed in the same commits.")
+        lines.append(_CHANGED_WITH_NOTICE)
+        return _joined(lines)
+
+    @staticmethod
     def brief_text(
         facts: Brief,
         *,
@@ -1081,6 +1163,10 @@ _NOTICE = (
     "Computed from Git history by fixed rules, offline. History can be incomplete or "
     "wrong (rewritten, shallow, misdated, split identities); check before "
     "relying on it for a decision."
+)
+
+_CHANGED_WITH_NOTICE = (
+    "Files that changed together in the past, not files that depend on each other. " + _NOTICE
 )
 
 #: The same caveat for `state`, which reads the working tree and refs as well as history.

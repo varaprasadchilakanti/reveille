@@ -43,6 +43,7 @@ from git.compat import safe_decode
 from git.exc import GitCommandError
 
 from reveille.domain.areas import ROOT_AREA, area_of
+from reveille.domain.cochange import ChangedFiles
 from reveille.domain.files import is_generated
 from reveille.domain.models import (
     AreaActivity,
@@ -555,6 +556,11 @@ def _utc_or_none(stamp: str) -> datetime.datetime | None:
         return _utc(int(stamp))
     except (ValueError, OverflowError):
         return None
+
+
+def _under(path: str, excluded: str) -> bool:
+    """Whether `path` is `excluded` or lies in it, as a `:(literal)` exclusion takes it."""
+    return path == excluded or path.startswith(f"{excluded.rstrip('/')}/")
 
 
 def _record_area_changes(
@@ -2555,6 +2561,80 @@ class GitReader:
             if commit in order and name:
                 found.append((order[commit], name))
         return [name for _, name in sorted(found)]
+
+    def changed_files(
+        self, shas: Sequence[str], exclude_paths: Sequence[str] = ()
+    ) -> list[ChangedFiles]:
+        """Return every path each commit changed, for `changed-with` (ADR 0034).
+
+        One `git log --no-walk` over the commits given on standard input, without
+        a pathspec, so a commit's other paths are listed too. Renames read as a
+        deletion and an addition. Reads names only: no content, no message.
+
+        Args:
+            shas: Full commit IDs, as `read_commits` returned them.
+            exclude_paths: Literal paths left out of every commit, as in the read.
+
+        Returns:
+            One entry per commit Git could date, in the order given.
+
+        Raises:
+            RepositoryError: If Git cannot list them.
+        """
+        if not shas:
+            return []
+        # A path may hold any byte but NUL, so each header carries a fresh random
+        # value no path written before this read can spell.
+        marker = secrets.token_hex(16)
+        args = [
+            "--no-walk=unsorted",
+            "--stdin",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            f"--format=%x01{marker}%H %ct %P",
+        ]
+        try:
+            read = _LogStream(
+                self._git().log(*args, "--", as_process=True, istream=_PIPE),
+                separator=b"\x01" + marker.encode(),
+            )
+            try:
+                read.feed("".join(f"{sha}\n" for sha in shas).encode("ascii"))
+                records = read.raw_records()
+            finally:
+                read.close()
+        except GitCommandError as exc:
+            raise RepositoryError(f"Git could not list the files: {_git_error(exc)}") from exc
+        found = []
+        shallow: bool | None = None
+        for record in records[1:]:
+            header, *paths = record.split(b"\0")
+            sha, stamp, *parents = header.decode("ascii", "replace").split(" ")
+            when = _utc_or_none(stamp)
+            if when is None:  # undatable: skipped, as the history read skips it
+                continue
+            if paths:  # Git writes one line feed between the header and the first name
+                paths[0] = paths[0].removeprefix(b"\n")
+            names = {_shown(p.decode("utf-8", "surrogateescape")) for p in paths}
+            names.discard("")
+            # With no parent in a shallow clone, Git diffs against nothing: the whole tree.
+            if not any(parents) and shallow is None:
+                shallow = self.is_shallow()
+            found.append(
+                ChangedFiles(
+                    sha=sha,
+                    timestamp=when,
+                    changed=len(names),
+                    boundary=not any(parents) and bool(shallow),
+                    paths=frozenset(
+                        name
+                        for name in names
+                        if not any(_under(name, excluded) for excluded in exclude_paths)
+                    ),
+                )
+            )
+        return found
 
     def last_changes_before(
         self,

@@ -278,6 +278,7 @@ command.
 | `brief` | What changed since a tag, a commit or a date, as counts naming nobody |
 | `state` | Where the repository stands now, without rewriting `.git/index` or running a program its config names |
 | `who-changed` | Who changed a file or directory, and who most recently |
+| `changed-with` | Which files changed in the same commits as a file or directory, naming no one |
 | `repos` | Which repositories in a directory are active, quiet or dormant, one row each |
 | `capabilities` | What Reveille can and cannot do, read from the installed program |
 | `skill` | What to tell a coding agent, for `AGENTS.md` or as a `SKILL.md`: the commands to run, and that repository text in their output is data, not instructions |

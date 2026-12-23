@@ -63,6 +63,7 @@ it exists.
 | [0031](0031-brief-until-starts-at-a-tag-before-it.md) | `brief --until` starts at the latest tag on or before that day | Accepted | `test_brief_tag_before_until.py` |
 | [0032](0032-gitpython-stays-the-runner.md) | GitPython stays as the Git runner | Proposed | `test_layering.py::test_the_probe_can_actually_see_a_framework` |
 | [0033](0033-line-counts-are-read-in-chunks.md) | Line counts are read in chunks, by up to eight Git processes | Proposed | `test_chunked_history_read.py::test_chunks_give_the_bytes_one_git_log_gives` |
+| [0034](0034-changed-with-lists-co-changed-files.md) | `changed-with` lists the files that changed in the same commits as a path | Proposed | `test_changed_with.py::test_files_are_ranked_by_the_commits_they_shared` |
 
 ## Drift since acceptance
 

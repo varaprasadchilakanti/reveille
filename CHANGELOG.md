@@ -21,9 +21,14 @@ before 0.8.0 predate the convention and are left as they were released.
   as it is. IDs must be full; anything else exits 2. `generate` and `summary` accept both, and
   `reveille.toml` takes `[filters] exclude_commits`. The summary and the report header say how
   many listed commits were left out.
+- `reveille changed-with <path>` lists the files that changed in the same commits as a file or
+  directory, most shared commits first, each with the latest shared commit, as text or JSON. It
+  names no one and reads names only, no content. Commits that changed more than 50 files, and a
+  shallow clone's oldest commit, are left out and counted. It takes the filters of `summary`, `--exclude-path` and `--exclude-commit`
+  included.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
-  in `generate`, and `repository.exclude_commits` and `repository.commits_excluded_by_id` in
-  `summary`. Every 1.3 field is unchanged.
+  in `generate`, `repository.exclude_commits` and `repository.commits_excluded_by_id` in
+  `summary`, and the `changed-with` document. Every 1.3 field is unchanged.
 
 ### Changed
 
