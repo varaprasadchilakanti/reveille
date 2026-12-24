@@ -22,6 +22,9 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -34,8 +37,10 @@ from reveille.adapters.renderer import (
     _OTHER_SLICE_COLOUR,
     _PIE_MAX_SLICES,
     _build_commit_share_pie,
+    _build_contributor_lines_chart,
     _build_contributor_timeline_chart,
     _build_hotspot_chart,
+    _build_lorenz_chart,
     _pie_colors,
 )
 from reveille.domain.models import Commit, ContributorStats, FileStats, RankedContributor
@@ -171,6 +176,17 @@ class TestHeatmapRamps:
         assert "light:" in template
         assert "dark:" in template
 
+    def test_a_day_without_commits_is_below_the_colour_bar(self) -> None:
+        """At zmin 0 the bar labelled 0 beside a blue no zero-commit day is drawn in.
+
+        Between 0 and 1, zero still takes the transparent first stop, and the bar
+        starts at the first count a cell can have.
+        """
+        template = _TEMPLATE.read_text(encoding="utf-8")
+        found = re.search(r"type: 'heatmap',.*?zmin: ([0-9.]+),", template, re.DOTALL)
+        assert found, "the heatmap trace sets no zmin"
+        assert 0 < float(found.group(1)) < 1
+
     def test_theme_toggle_rerenders_rather_than_relayouts_the_heatmap(self) -> None:
         """A colorscale lives on the trace, which `Plotly.relayout` ignores.
 
@@ -216,3 +232,55 @@ class TestChartHeightIsBounded:
         larger = json.loads(_build_hotspot_chart(self._files(12)))
 
         assert small["layout"]["height"] < larger["layout"]["height"] <= _MAX_CHART_HEIGHT
+
+
+@pytest.mark.unit
+class TestAPersonKeepsOneColourAcrossCharts:
+    """With --ranking the timeline coloured by score order and the pie by commits."""
+
+    def _scored_against_commits(self) -> list[RankedContributor]:
+        # In score order, with commits rising down the list, as recency can make it.
+        ranked = _ranked(5)
+        return [
+            replace(r, composite_score=float(100 - i), stats=replace(r.stats, commit_count=10 + i))
+            for i, r in enumerate(ranked)
+        ]
+
+    def test_each_person_has_the_same_colour_in_the_timeline_and_the_pie(self) -> None:
+        ranked = self._scored_against_commits()
+        commits = [
+            replace(c, author_email=r.stats.email, author_name=r.stats.name)
+            for r, c in zip(ranked, _commits(5), strict=False)
+        ]
+
+        timeline = json.loads(_build_contributor_timeline_chart(commits, ranked))["data"]
+        pie = json.loads(_build_commit_share_pie(ranked))["data"][0]
+        in_pie = dict(zip(pie["labels"], pie["marker"]["colors"], strict=True))
+        in_timeline = {trace["name"]: trace["line"]["color"] for trace in timeline}
+
+        assert set(in_timeline) == set(in_pie) - {_OTHER_LABEL}, "the same people are shown"
+        for name, colour in in_timeline.items():
+            assert in_pie[name] == colour, f"{name} is two colours"
+
+
+@pytest.mark.unit
+class TestALegendAboveThePlotWrapsUpwards:
+    """On a narrow screen a horizontal legend wraps; anchored at its top it covered the data."""
+
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            pytest.param(
+                lambda: _build_contributor_timeline_chart(_commits(4), _ranked(4)), id="timeline"
+            ),
+            pytest.param(lambda: _build_contributor_lines_chart(_ranked(4)), id="lines"),
+            pytest.param(lambda: _build_lorenz_chart([5, 3, 2, 1]), id="lorenz"),
+        ],
+    )
+    def test_the_legend_is_anchored_at_its_bottom_above_the_plot(
+        self, spec: Callable[[], str]
+    ) -> None:
+        legend = json.loads(spec())["layout"]["legend"]
+        assert legend["orientation"] == "h"
+        assert legend["yanchor"] == "bottom"
+        assert legend["y"] >= 1

@@ -360,7 +360,8 @@ reveille state --format json --limit 20
 Where the repository stands now, in one bounded answer: the branch or detached commit; its
 upstream and how far ahead or behind, as of the last fetch (Reveille never fetches); a merge,
 rebase, `git am`, cherry-pick, revert or bisect stopped part-way; conflicted paths; what is
-staged, modified, deleted, renamed and untracked, with lists bounded by `--limit` (default 10);
+staged, modified, deleted, renamed and untracked, with lists bounded by `--limit` (default 10;
+a path can be in more than one, such as a staged rename, and the text then gives the number of paths);
 stashes; worktrees (in JSON, `current` marks the one read; the text lists the others); local
 branches as counts (total, merged into the current commit, no commit in 90 days before it); and
 the latest tag with the commits since, so the next call can be `reveille brief --from <tag>`.
@@ -603,7 +604,8 @@ message, is written as `\xNN` (`caf\xff.txt`), in JSON as in text, so the JSON h
 surrogate. A file can be named with those four characters too, so the text alone does not say which
 it was. An author name shows such a byte as U+FFFD. A line feed in a path is written `\x0a` in a
 stderr message, in a `--verbose` line and in the line naming a written file; in JSON it keeps the
-JSON escape.
+JSON escape. A tab in a path or name is written `\t` in text and Markdown output and `\x09` on
+stderr, since printed raw it reads as spaces.
 
 The `cannot` list states that Reveille does not measure productivity or contribution value, is not
 fit for performance review or hiring decisions, does not compute a bus factor, and does not
@@ -925,8 +927,9 @@ without an extension, including dotfiles, are one entry; so are lock files. It n
 
 ### Per-Contributor Commit Frequency
 
-Commits per week for up to four listed contributors, in table order, told apart by colour and by
-dash pattern. It is not drawn with fewer than two. It needs JavaScript.
+Commits per week for the four listed contributors with the most commits, told apart by colour and
+by dash pattern. The share donut takes the same people in the same order, so a colour is one person
+in both, with or without `--ranking`. It is not drawn with fewer than two. It needs JavaScript.
 
 ### Who Changed Each Area
 

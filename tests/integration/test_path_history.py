@@ -259,7 +259,7 @@ def test_a_path_holding_a_tab_or_a_newline_can_be_excluded(tmp_path: Path) -> No
     assert document["provenance"]["filters"]["exclude_paths"] == [_CONTROL]  # type: ignore[index]
     summary = CliRunner().invoke(app, ["summary", "--repo", str(path), "--exclude-path", _CONTROL])
     assert summary.exit_code == ExitCode.SUCCESS, summary.stderr
-    assert "Not counted, by request: d\tt\\nn\\u001b[31mx.\n" in summary.stdout
+    assert "Not counted, by request: d\\tt\\nn\\u001b[31mx.\n" in summary.stdout
 
 
 def test_a_path_holding_nul_is_refused(tmp_path: Path) -> None:

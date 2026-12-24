@@ -54,6 +54,25 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- In the report, the heatmap's colour bar labelled 0 beside a blue, although a day without commits
+  is drawn blank. The bar now starts at 1.
+- On a narrow screen, the legends of the per-contributor timeline, the Lorenz curve and the lines
+  chart wrapped onto the plot and covered data. They now wrap upwards, above it.
+- On a narrow screen the report's footer squeezed the period into a column; it now moves to its own
+  line.
+- With `--ranking`, the per-contributor timeline took the four highest scores and the share donut
+  the four with the most commits, each coloured in its own order, so one colour could be two people
+  in the two charts. Both now take the four with the most commits, in that order.
+- `state` text and Markdown listed staged, modified and untracked paths but not deleted or renamed
+  ones, which the JSON lists. They are listed now. A staged rename or deletion is also staged, so
+  the counts can add up to more than the paths changed; the text then says how many paths there are.
+- A tab in a path or name was printed raw in text output, where it reads as spaces: `state` showed
+  `b<tab>c.txt` as `b       c.txt`, as did `changed-with` and the summary's excluded paths. Text and
+  Markdown now write it `\t`, stderr `\x09`, and the report's text and the CSV `\u0009`, as other
+  control characters are written; a suggested command quotes it as `$'...\x09...'`.
+- `repos` printed a repository's warnings, such as a commit that could not be read, before the rows
+  without naming the repository. Each now starts with its path; a warning said once a run, about
+  Git's configuration, is unchanged.
 - `repos --until` before a repository's first commit showed the row `empty` with no reason. It now
   says how many commits are dated after `--until` and how to count them, as a window ending today
   does; a later commit Git cannot read leaves the row without a reason, not `not_read`.

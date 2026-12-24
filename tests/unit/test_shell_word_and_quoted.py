@@ -98,7 +98,7 @@ def test_the_chart_label_escapes_are_text_output_escapes() -> None:
         (f"a{chr(0x200D)}b", f"'a{chr(0x200D)}b'"),
         (f"a{chr(0xA0)}b", f"'a{chr(0xA0)}b'"),
         (f"a{chr(0x2028)}{chr(0xA0)}", f"$'a\\xe2\\x80\\xa8{chr(0xA0)}'"),
-        ("a\tb", "'a\tb'"),
+        ("a\tb", "$'a\\x09b'"),
     ],
 )
 def test_a_character_text_output_escapes_is_quoted_as_an_escape(text: str, word: str) -> None:

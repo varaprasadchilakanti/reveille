@@ -1717,8 +1717,10 @@ def _build_contributor_timeline_chart(
 ) -> str:
     """Build a weekly commit-count line chart per contributor.
 
-    One trace per listed contributor in rank order, at most `_MAX_SERIES`, as
-    colours would repeat beyond it; everyone stays in the table and heatmap.
+    One trace for each of the `_MAX_SERIES` contributors with the most commits, as
+    colours would repeat beyond it; everyone stays in the table and heatmap. The
+    share pie takes the same people in the same order, so a colour is one person in
+    both, with or without the ranking.
 
     Args:
         commits: Commits in the analysis window.
@@ -1731,7 +1733,7 @@ def _build_contributor_timeline_chart(
     if not commits or len(ranked) < 2:
         return "null"
 
-    shown = ranked[:_MAX_SERIES]
+    shown = _by_commits(ranked)[:_MAX_SERIES]
     # Over the full list: ambiguity is relative to everyone in the report.
     labels = _contributor_labels(ranked)
     weekly_per_email: dict[str, dict[str, int]] = {r.stats.email.lower(): {} for r in shown}
@@ -1776,7 +1778,7 @@ def _build_contributor_timeline_chart(
     layout = _base_layout()
     layout["xaxis"] = _week_axis(all_weeks)
     layout["showlegend"] = True
-    layout["legend"] = {"orientation": "h", "y": 1.12, "x": 0}
+    layout["legend"] = _top_legend()
     fig.update_layout(
         **layout,
         xaxis_title="Week",
@@ -1903,10 +1905,18 @@ def _build_contributor_lines_chart(ranked: list[RankedContributor]) -> str:
         **layout,
         barmode="group",
         yaxis_title="Lines",
-        legend={"orientation": "h", "y": 1.12, "x": 0},
+        legend=_top_legend(),
         height=340,
     )
     return _to_json(fig)
+
+
+def _by_commits(ranked: list[RankedContributor]) -> list[RankedContributor]:
+    """Order contributors by commits, most first; ties keep the order given.
+
+    The timeline and the share pie colour people by this order, not the ranking's.
+    """
+    return sorted(ranked, key=lambda r: r.stats.commit_count, reverse=True)
 
 
 def _build_commit_share_pie(ranked: list[RankedContributor], unlisted_commits: int = 0) -> str:
@@ -1926,7 +1936,7 @@ def _build_commit_share_pie(ranked: list[RankedContributor], unlisted_commits: i
         return "null"
 
     display = _contributor_labels(ranked)
-    sorted_r = sorted(ranked, key=lambda r: r.stats.commit_count, reverse=True)
+    sorted_r = _by_commits(ranked)
     labels, values = _aggregate_pie_data(
         [(display[r.stats.email.lower()], r.stats.commit_count) for r in sorted_r]
     )
@@ -2199,7 +2209,7 @@ def _build_lorenz_chart(counts: list[int]) -> str:
 
     layout = _base_layout()
     layout["showlegend"] = True
-    layout["legend"] = {"orientation": "h", "y": 1.14, "x": 0}
+    layout["legend"] = _top_legend()
     fig.update_layout(
         **layout,
         xaxis_title="Share of contributors (%)",
@@ -2383,6 +2393,15 @@ def _pie_colors(n: int, has_other: bool = False) -> list[str]:
 # ------------------------------------------------------------------
 # Layout helpers
 # ------------------------------------------------------------------
+
+
+def _top_legend() -> dict[str, Any]:
+    """Return a one-row legend above the plot that wraps upwards, not over the data.
+
+    Anchored at its bottom edge, a legend that wraps on a narrow screen grows into
+    the top margin; anchored at its top, its second row covered the plot.
+    """
+    return {"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"}
 
 
 def _base_layout() -> dict[str, Any]:
@@ -2642,7 +2661,7 @@ def _state_lines(
 
 
 def _working_tree_lines(state: RepositoryState, limit: int) -> list[str]:
-    """Say what is staged, modified and untracked, or that the tree is clean."""
+    """Say what is staged, modified, deleted, renamed and untracked, or that the tree is clean."""
     if state.bare:
         return ["Bare repository: no working tree."]
     if state.working_tree_unread:
@@ -2660,15 +2679,29 @@ def _working_tree_lines(state: RepositoryState, limit: int) -> list[str]:
         (len(state.renamed), "renamed"),
         (len(state.untracked), "untracked"),
     ]
-    lines = ["Working tree: " + ", ".join(f"{n:,} {label}" for n, label in counts if n) + "."]
-    for label, items in (
-        ("Staged", state.staged),
-        ("Modified", state.modified),
-        ("Untracked", state.untracked),
-    ):
+    tree = "Working tree: " + ", ".join(f"{n:,} {label}" for n, label in counts if n)
+    lists = (state.conflicted, state.staged, state.modified, state.deleted, state.renamed)
+    paths = len({path for listed in (*lists, state.untracked) for path in listed})
+    if sum(n for n, _ in counts) > paths:
+        # A staged deletion or rename is staged too, and a path deleted from the index
+        # but kept on disk is untracked as well: the counts do not add up to the paths.
+        tree += f"; {paths:,} path{'' if paths == 1 else 's'}, as a path can be in more than one"
+    lines = [tree + "."]
+    for label, items in _working_tree_lists(state):
         if items:
             lines.append(f"  {label}: {_listed(items, limit)}.")
     return lines
+
+
+def _working_tree_lists(state: RepositoryState) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The path lists text and Markdown give under the working tree, in order."""
+    return (
+        ("Staged", state.staged),
+        ("Modified", state.modified),
+        ("Deleted", state.deleted),
+        ("Renamed", state.renamed),
+        ("Untracked", state.untracked),
+    )
 
 
 def _md(value: str) -> str:
@@ -2812,11 +2845,7 @@ def _state_markdown(state: RepositoryState, name: str, history_replaced: bool, l
         lines.append(f"- **Conflicted:** {_md_listed(state.conflicted, limit)}")
     tree = _working_tree_lines(state, limit)[0].removeprefix("Working tree: ").rstrip(".")
     lines.append(f"- **Working tree:** {tree}")
-    for label, items in (
-        ("Staged", state.staged),
-        ("Modified", state.modified),
-        ("Untracked", state.untracked),
-    ):
+    for label, items in _working_tree_lists(state):
         if items and not (state.bare or state.working_tree_unread):
             lines.append(f"  - {label}: {_md_listed(items, limit)}")
     lines.append(f"- **Stashes:** {state.stashes:,}")
@@ -2863,8 +2892,9 @@ def _joined(lines: Sequence[str]) -> str:
 
 
 def _one_line(text: str) -> str:
-    """End `text` with its only newline; CR, LF and invisible characters are shown as escapes."""
-    return text.replace("\r", "\\r").replace("\n", "\\n").translate(_UNSHOWABLE) + "\n"
+    """End `text` with its only newline; tab, CR, LF and invisible characters show as escapes."""
+    shown = text.replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+    return shown.translate(_UNSHOWABLE) + "\n"
 
 
 def _state_line(state: RepositoryState, name: str) -> str:

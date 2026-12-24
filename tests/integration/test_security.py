@@ -290,7 +290,8 @@ class TestCsvFormulaInjection:
             rows = list(csv.DictReader(handle))
 
         assert rows, "no rows written"
-        assert rows[0]["name"].startswith("'")
+        # A tab is written as its escape, which no spreadsheet reads as a formula.
+        assert rows[0]["name"].startswith("'") or rows[0]["name"] == "\\u0009sneaky"
 
     @pytest.mark.parametrize(
         ("payload", "cell"), [("\r=1+1", "\\u000d=1+1"), ("\n=1+1", "\\u000a=1+1")]

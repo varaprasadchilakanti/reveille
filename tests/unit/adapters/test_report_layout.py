@@ -308,3 +308,12 @@ def test_the_theme_is_set_before_the_first_paint(rendered: str) -> None:
     assert 0 <= setter < first_style, "no theme is set in <head> before the styles"
     assert "prefers-color-scheme: dark" in head[:first_style]
     assert "localStorage.getItem('reveille-theme')" in head[:first_style]
+
+
+@pytest.mark.unit
+class TestTheFooter:
+    """At 400 px the period was squeezed into a column: date, "to", date."""
+
+    def test_the_period_wraps_as_a_whole(self, rendered: str) -> None:
+        assert "flex-wrap: wrap" in _declarations(rendered, ".report-footer")
+        assert "white-space: nowrap" in _declarations(rendered, ".report-footer span:last-child")

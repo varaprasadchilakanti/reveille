@@ -392,8 +392,9 @@
         // When a contributor has no activity in the selected year, every z
         // value is 0. Plotly's zauto collapses a flat-zero dataset to an
         // arbitrary scale centred at 0, mapping all cells to a non-transparent
-        // colour. Anchoring zmin=0 and zmax=max(peak,1) ensures zero always
-        // resolves to the transparent stop in the colorscale.
+        // colour. With zmin=0.5 and zmax=max(peak,1), zero is below the scale
+        // and resolves to the transparent stop, and the colour bar starts at
+        // the first count drawn: at zmin=0 it labelled a blue no cell has 0.
         var zPeak = 1;
         for (var ri = 0; ri < grid.z.length; ri++) {
             for (var ci = 0; ci < grid.z[ri].length; ci++) {
@@ -408,7 +409,7 @@
             y: grid.y,
             customdata: grid.customdata,
             zauto: false,
-            zmin: 0,
+            zmin: 0.5,
             zmax: zPeak,
             colorscale: HEATMAP_SCALES[theme],
             showscale: true,
@@ -1645,6 +1646,9 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            /* On a narrow screen the period goes to its own line, not into a column. */
+            flex-wrap: wrap;
+            gap: 4px 24px;
             margin-top: 56px;
             padding-top: 16px;
             border-top: 1px solid var(--color-border);
@@ -1653,6 +1657,7 @@
             color: var(--color-text-muted);
         }
         .report-footer time { white-space: nowrap; }
+        .report-footer span:last-child { white-space: nowrap; }
         .third-party {
             margin-top: 12px;
             font-size: 11px;
@@ -2235,7 +2240,7 @@
     <div class="section">
         <h2 class="section-title">Per-Contributor Commit Frequency</h2>
         <div class="chart-container">
-            <div id="chart-contributor_timeline" role="img" aria-label="Line chart of commits per calendar week, one line per contributor. The same figures follow as a table."></div>
+            <div id="chart-contributor_timeline" role="img" aria-label="Line chart of commits per calendar week, one line for each of the four contributors with the most commits. The same figures follow as a table."></div>
 {{ chart_table("contributor_timeline", "Commits per week, per contributor; a week not listed had none") }}
         </div>
     </div>
