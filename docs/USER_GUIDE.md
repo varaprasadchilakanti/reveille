@@ -698,8 +698,9 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
   | Shallow clone | `provenance.shallow_clone` | `repository.shallow_clone` | `repository.shallow` | — | — | `repositories[].shallow_clone` |
 
 - **`notice`** is the sentence printed under the HTML header and with every `summary`.
-- The scoring fields are present only with `--ranking`. `rank` (table order: by commits, or by
-  score with `--ranking`) is always present. The raw commit list is not included.
+- The scoring fields are present only with `--ranking`, and so is `ranking_notice`: the sentence
+  the HTML prints beside the score, on what it does not measure. `rank` (table order: by commits,
+  or by score with `--ranking`) is always present. The raw commit list is not included.
 
 **CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly;
 written to stdout (`-o -`) it has no mark, so a pipe gets plain UTF-8.
@@ -707,7 +708,9 @@ Columns: `rank`, `name`, `email`, `commits`, `lines_added`, `lines_deleted`, `ne
 `active_days`, `last_commit_date`, `co_authored_commits`, then `automated` (`true` for a `[bot]`
 identity, the rule `derived.automated_accounts` counts by), always last. With `--ranking`,
 `designation`, `tier`, `composite_score` and `percentile` are added and `rank` is a ranking;
-without it `rank` is table order only. Each JSON contributor carries `automated` too. Cells that a
+without it `rank` is table order only. A CSV has no place for what the score does not measure, so
+with `--ranking` `generate` writes that sentence to stderr, as it does for the JSON. Each JSON
+contributor carries `automated` too. Cells that a
 spreadsheet would read as a formula are prefixed with `'`.
 
 **HTML** is one self-contained file of about 1.7 MB, most of it the embedded chart library (the

@@ -47,7 +47,7 @@ from reveille.domain.models import (
     ReportData,
 )
 from reveille.domain.pseudonyms import hide_emails
-from reveille.domain.ranking import rank_contributors
+from reveille.domain.ranking import RANKING_LIMITS, rank_contributors
 from reveille.domain.repositories import (
     MAX_SEARCH_DEPTH,
     RepositoryActivity,
@@ -87,6 +87,7 @@ def generate_report(
     """
     report_data = build_report_data(config, on_progress, on_notice)
     _note_cut_csv(config, report_data, on_notice)
+    _note_ranking_limits(config, on_notice)
     renderer = Renderer()
     paths: list[Path] = []
     if config.output_format == "html":
@@ -110,6 +111,7 @@ def report_text(
     """
     report_data = build_report_data(config, on_progress, on_notice)
     _note_cut_csv(config, report_data, on_notice)
+    _note_ranking_limits(config, on_notice)
     renderer = Renderer()
     if config.output_format == "json":
         return renderer.json_text(report_data)
@@ -1110,6 +1112,16 @@ def _note_cut_csv(
             f"The CSV lists {config.limit:,} of {listed:,} contributors (--limit); "
             "the JSON states the totals.",
         )
+
+
+def _note_ranking_limits(config: ReportConfig, on_notice: Callable[[str], None] | None) -> None:
+    """Say what the score does not measure when it leaves in JSON or CSV.
+
+    The HTML prints it beside the score and the JSON carries it as `ranking_notice`;
+    a CSV has no place for it, and a reader of either file may never see the HTML.
+    """
+    if config.ranking_enabled and config.output_format in ("json", "csv"):
+        _notify(on_notice, RANKING_LIMITS)
 
 
 #: Said when a shallow clone is read, since the history it does not hold is not counted.

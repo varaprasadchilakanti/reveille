@@ -24,6 +24,14 @@ from collections import defaultdict
 from reveille.config import RankingWeights
 from reveille.domain.models import Commit, ContributorStats, RankedContributor
 
+#: What the score does not measure. Said beside it in every output that carries it:
+#: the HTML caveat, `ranking_notice` in the JSON, and on stderr for JSON and CSV.
+RANKING_LIMITS = (
+    "The score measures how much and how regularly each person committed in this window. "
+    "It does not measure contribution, productivity or value, and it is not fit for judging "
+    "individuals. The weights are a stated choice, not a validated model."
+)
+
 # Recency decay per calendar week back from the most recent week.
 _RECENCY_DECAY: float = 0.85
 

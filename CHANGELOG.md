@@ -33,8 +33,11 @@ before 0.8.0 predate the convention and are left as they were released.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
   in `generate`, `repository.exclude_authors_count`, `repository.exclude_commits` and
   `repository.commits_excluded_by_id` in `summary`, `repository.exclude_authors_count` and
-  `repository.exclude_paths` in `brief`, and the `changed-with` document. Every 1.3 field is
-  unchanged.
+  `repository.exclude_paths` in `brief`, the `changed-with` document, and `ranking_notice` in
+  `generate` with `--ranking`. Every 1.3 field is unchanged.
+- With `--ranking`, the JSON carries the report's statement of what the score does not measure as
+  `ranking_notice`, and `generate` writes the same sentence to stderr for JSON and CSV, which a
+  reader may open without the HTML page that states it.
 
 ### Changed
 

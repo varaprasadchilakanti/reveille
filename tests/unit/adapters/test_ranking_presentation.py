@@ -32,6 +32,7 @@ from reveille.domain.models import (
     ReportData,
     RepositoryMetadata,
 )
+from reveille.domain.ranking import RANKING_LIMITS
 
 _RANKING_WEIGHTS = {"commits": 0.3, "lines": 0.25, "consistency": 0.25, "recency": 0.2}
 
@@ -291,6 +292,14 @@ class TestTheRankingSaysWhatItIsNot:
 
         assert "commit count 30%" in caveat
         assert "not fit for judging individuals" in caveat
+        assert RANKING_LIMITS in caveat
+
+    @pytest.mark.parametrize("ranking", [True, False])
+    def test_the_json_carries_the_limit_only_with_the_score(self, ranking: bool) -> None:
+        document = json.loads(Renderer().json_text(_data(ranking=ranking)))
+
+        assert ("tier" in document["contributors"][0]) is ranking, "positive control"
+        assert document.get("ranking_notice") == (RANKING_LIMITS if ranking else None)
 
     def test_the_findings_footnote_claims_only_the_findings(self) -> None:
         """It said "No individual is named" above a table of names and emails.
