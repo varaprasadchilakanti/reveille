@@ -54,6 +54,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `repos` printed a repository's warnings, such as a commit that could not be read, before the rows
+  without naming the repository. Each now starts with its path; a warning said once a run, about
+  Git's configuration, is unchanged.
 - `repos --until` before a repository's first commit showed the row `empty` with no reason. It now
   says how many commits are dated after `--until` and how to count them, as a window ending today
   does; a later commit Git cannot read leaves the row without a reason, not `not_read`.

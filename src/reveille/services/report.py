@@ -361,16 +361,16 @@ def _read_rows(
     held = _HeldWarnings()
 
     def read_row(path: Path) -> tuple[RepositoryActivity, set[str], list[logging.LogRecord]]:
+        relative = path.relative_to(directory).as_posix()
         with held.on_this_thread() as records:
             row, matched_here = _repository_row(
-                path,
-                path.relative_to(directory).as_posix(),
-                start,
-                end,
-                days,
-                exclude_authors,
-                until,
+                path, relative, start, end, days, exclude_authors, until
             )
+        for record in records:
+            # Printed before the rows, so each says which repository it is about; one
+            # said once a run is about Git's configuration and keeps its words.
+            if not getattr(record, "once", False):
+                record.msg, record.args = f"{relative}: {record.getMessage()}", None
         return _as_shared(row, path, directory), matched_here, records
 
     try:
@@ -477,8 +477,8 @@ def repositories_text(
 class _HeldWarnings(logging.Filter):
     """Holds back what a thread logs, so it can be given out later, in order.
 
-    The warnings name no repository, so the order of the rows is what tells a
-    reader which one each came from.
+    Each is given out in the order the repositories were found, named by the
+    caller with the repository it is about.
     """
 
     def __init__(self) -> None:

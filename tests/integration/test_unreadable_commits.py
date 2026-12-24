@@ -177,3 +177,23 @@ def test_a_commit_with_an_unusable_date_is_counted_and_said(tmp_path: Path) -> N
     payload = json.loads(result.stdout)
     assert payload["repository"]["commits_unreadable"] == 1
     assert "could not be read" in result.stderr
+
+
+@pytest.mark.integration
+def test_repos_names_the_repository_it_warns_about(repo: Path) -> None:
+    """`repos` prints its warnings before the rows, so each names its repository."""
+    other = repo.parent / "other"
+    other.mkdir()
+    _git(other, "init", "-q", "-b", "main")
+    _git(other, "commit", "-q", "--allow-empty", "-m", "c")
+
+    result = CliRunner().invoke(
+        app, ["repos", str(repo.parent), "--until", "2023-12-31", "--days", "3650"]
+    )
+
+    assert result.exit_code == ExitCode.SUCCESS, result.stderr
+    warnings = [line for line in result.stderr.splitlines() if "could not be read" in line]
+    assert warnings == [
+        "Warning: repo: 1 commit could not be read and is not counted: an author field held "
+        "characters the read splits on, or a date no calendar holds."
+    ]
