@@ -603,7 +603,8 @@ message, is written as `\xNN` (`caf\xff.txt`), in JSON as in text, so the JSON h
 surrogate. A file can be named with those four characters too, so the text alone does not say which
 it was. An author name shows such a byte as U+FFFD. A line feed in a path is written `\x0a` in a
 stderr message, in a `--verbose` line and in the line naming a written file; in JSON it keeps the
-JSON escape.
+JSON escape. A tab in a path or name is written `\t` in text and Markdown output and `\x09` on
+stderr, since printed raw it reads as spaces.
 
 The `cannot` list states that Reveille does not measure productivity or contribution value, is not
 fit for performance review or hiring decisions, does not compute a bus factor, and does not

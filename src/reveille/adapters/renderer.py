@@ -2863,8 +2863,9 @@ def _joined(lines: Sequence[str]) -> str:
 
 
 def _one_line(text: str) -> str:
-    """End `text` with its only newline; CR, LF and invisible characters are shown as escapes."""
-    return text.replace("\r", "\\r").replace("\n", "\\n").translate(_UNSHOWABLE) + "\n"
+    """End `text` with its only newline; tab, CR, LF and invisible characters show as escapes."""
+    shown = text.replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
+    return shown.translate(_UNSHOWABLE) + "\n"
 
 
 def _state_line(state: RepositoryState, name: str) -> str:

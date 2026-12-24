@@ -12,7 +12,7 @@ import pytest
 from reveille.cli import _printable
 
 _ESCAPED = {
-    *range(0x00, 0x09),
+    *range(0x00, 0x0A),  # a tab included; a line feed stays
     *range(0x0B, 0x20),
     *range(0x7F, 0xA0),
     0x061C,
@@ -38,8 +38,13 @@ def test_exactly_the_named_blocks_are_escaped() -> None:
 
 
 @pytest.mark.unit
-def test_newline_tab_and_text_pass_through() -> None:
-    assert _printable("a\tb\nc é ü") == "a\tb\nc é ü"
+def test_newline_and_text_pass_through() -> None:
+    assert _printable("a\nc é ü") == "a\nc é ü"
+
+
+@pytest.mark.unit
+def test_a_tab_is_shown_so_it_cannot_read_as_spaces() -> None:
+    assert _printable("b\tc") == "b\\x09c"
 
 
 @pytest.mark.unit

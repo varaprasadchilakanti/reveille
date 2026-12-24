@@ -54,6 +54,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- A tab in a path or name was printed raw in text output, where it reads as spaces: `state` showed
+  `b<tab>c.txt` as `b       c.txt`, as did `changed-with` and the summary's excluded paths. Text and
+  Markdown now write it `\t`, stderr `\x09`, and the report's text and the CSV `\u0009`, as other
+  control characters are written; a suggested command quotes it as `$'...\x09...'`.
 - `repos` printed a repository's warnings, such as a commit that could not be read, before the rows
   without naming the repository. Each now starts with its path; a warning said once a run, about
   Git's configuration, is unchanged.

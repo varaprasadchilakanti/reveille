@@ -58,14 +58,14 @@ def json_text(document: Any, **options: Any) -> str:
 
 
 #: The code points text output shows as an escape, the one list the CLI's and the
-#: renderer's tables are built from. Tab stays; each output writes a line feed its own
-#: way, and the renderer a carriage return too. A table rather than a regex range,
-#: which CodeQL flags (py/overly-large-range).
+#: renderer's tables are built from. A tab is one: shown raw, `b<tab>c` reads as spaces,
+#: as Git's own quoting of paths says. Each output writes a line feed its own way, and
+#: the renderer a carriage return too. A table rather than a regex range, which CodeQL
+#: flags (py/overly-large-range).
 SHOWN_ESCAPED = frozenset(
     code
     for block in (
-        range(0x00, 0x09),  # C0 controls before tab
-        range(0x0A, 0x20),  # C0 controls from line feed, CR and ESC among them
+        range(0x00, 0x20),  # C0 controls: tab, line feed, CR and ESC among them
         range(0x7F, 0xA0),  # DEL and the C1 controls
         (0x061C, 0x200E, 0x200F),  # ALM, LRM, RLM: implicit direction marks
         (0x2028, 0x2029),  # line and paragraph separators: a line break to many readers
