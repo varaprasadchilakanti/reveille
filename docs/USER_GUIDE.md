@@ -462,10 +462,11 @@ days, **dormant** beyond that, **empty** with no commit counted (none, or none l
 `--exclude-author`). Every format states the rules
 ([ADR 0026](adr/0026-many-repositories-one-row-each.md)). An `empty` row whose repository has
 commits gives the reason: its HEAD names a branch with no commits while a branch or tag has some
-(a mirror whose default branch was renamed), or, in a window that ends today, every commit is dated
-after today. With `--until` the window is taken as asked, so a repository begun after it is `empty`
-with no reason. When, in a window that ends today, the repository has commits and none could be
-read, the row is `not_read`, as `summary` there exits 2.
+(a mirror whose default branch was renamed), or every commit is dated after the window's last day:
+today, or `--until`. With `--until` the window is taken as asked, so such a repository is `empty`,
+and if a commit after it cannot be read the row gives no reason rather than becoming `not_read`.
+When, in a window that ends today, the repository has commits and none could be read, the row is
+`not_read`, as `summary` there exits 2.
 
 - **What counts as a repository:** a directory holding `.git`, or a bare repository (`HEAD`,
   `objects` and `refs`), so a folder of server-side mirrors works. The search goes one level down

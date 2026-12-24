@@ -54,6 +54,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `repos --until` before a repository's first commit showed the row `empty` with no reason. It now
+  says how many commits are dated after `--until` and how to count them, as a window ending today
+  does; a later commit Git cannot read leaves the row without a reason, not `not_read`.
 - `who-changed` and `changed-with` on a file renamed in the window counted only the commits since
   the rename, without saying so. The counts are unchanged; a notice now names the old path, the
   commit that renamed it, and the command to ask the old path.

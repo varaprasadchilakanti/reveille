@@ -120,16 +120,29 @@ def test_commits_all_dated_after_today_are_named_with_the_way_to_count_them(
     assert reason.endswith("; pass --until with a later date to count it"), reason
 
 
-def test_commits_dated_after_an_until_given_leave_the_row_empty_without_a_reason(
+def test_commits_dated_after_an_until_given_are_named_with_the_way_to_count_them(
     tmp_path: Path,
 ) -> None:
-    """`--until` is taken as asked: the repository had no commit by then."""
+    """`--until` is taken as asked, and the row says the commits are later."""
     _with_a_commit(tmp_path / "ws" / "future", "2099-01-01T00:00:00+00:00")
 
     _, rows = _repos(tmp_path / "ws", "--until", "2020-01-01")
 
     assert rows["future"]["status"] == "empty"
-    assert rows["future"]["reason"] is None
+    assert rows["future"]["reason"] == (
+        "1 commit is dated after 2020-01-01; pass --until with a later date to count it"
+    )
+
+
+def test_a_later_commit_git_cannot_read_loses_the_reason_not_the_row(tmp_path: Path) -> None:
+    """Without `--until` the same repository is `not_read` (the test below)."""
+    _with_an_undatable_commit(tmp_path / "ws" / "undatable")
+
+    code, rows = _repos(tmp_path / "ws", "--until", "2020-01-01")
+
+    assert code == ExitCode.SUCCESS
+    assert rows["undatable"]["status"] == "empty"
+    assert rows["undatable"]["reason"] is None
 
 
 def test_an_until_after_the_commits_counts_them(tmp_path: Path) -> None:

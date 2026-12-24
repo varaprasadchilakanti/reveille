@@ -597,9 +597,7 @@ def _repository_row(
         )
         matched = set(reader.matched_exclusions)
         if last_commit is None:
-            # A default window ends today; `--until` is taken as asked.
-            cutoff = end if until is None else None
-            row = replace(row, reason=_why_none_counted(reader, exclude_authors, cutoff))
+            row = replace(row, reason=_why_none_counted(reader, exclude_authors, end, until))
         return row, matched
     except ReveilleError as exc:
         # The first sentence, with the repository's own path made relative.
@@ -720,30 +718,41 @@ def _read_or_empty(
 
 
 def _why_none_counted(
-    reader: GitReader, exclude_authors: list[str], cutoff: datetime.date | None
+    reader: GitReader,
+    exclude_authors: list[str],
+    end: datetime.date,
+    until: datetime.date | None,
 ) -> str | None:
     """Say why a repository with no commit counted is empty, when it has commits.
 
-    For a window ending today, the history is read as `summary` reads it: whole,
-    with commits dated after today counted apart.
+    The history is read as `summary` reads it: whole, with commits dated after the
+    window's last day counted apart.
 
     Args:
         reader: The repository's reader.
         exclude_authors: As given.
-        cutoff: A default window's last day, or None for `--until`.
+        end: The window's last day.
+        until: `--until` as given, or None for a window ending today.
 
     Returns:
         The reason, or None for a repository with no commit to count.
 
     Raises:
-        RepositoryError: If it has commits and none could be read, as in `summary`.
+        RepositoryError: For a window ending today, if it has commits and none could
+            be read, as in `summary`.
     """
-    dated_after = 0
-    if cutoff is not None:
-        _read_or_empty(reader, None, None, exclude_authors, cutoff)
-        dated_after = reader.commits_dated_after
-    if dated_after and cutoff is not None:
-        return _dated_after_reason(dated_after, cutoff)
+    try:
+        if until is not None and not reader.head_is_born():
+            return reader.commits_on_another_branch()
+        _read_or_empty(reader, None, None, exclude_authors, end)
+    except ReveilleError:
+        if until is None:
+            raise
+        # `--until` was read as asked; a later commit Git cannot read loses the
+        # reason, not the row.
+        return reader.commits_on_another_branch()
+    if reader.commits_dated_after:
+        return _dated_after_reason(reader.commits_dated_after, end)
     return reader.commits_on_another_branch()
 
 
