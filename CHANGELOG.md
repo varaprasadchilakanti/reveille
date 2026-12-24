@@ -43,6 +43,8 @@ before 0.8.0 predate the convention and are left as they were released.
   series to a chroma floor.
 - The README leads with when Reveille helps, its privacy and security properties, and what an agent
   receives, before what it is not.
+- SECURITY.md shows how to rebuild a release and compare its hashes with PyPI's, and how to check
+  with `strace` that a run makes no network call and leaves `.git` unchanged.
 
 ### Fixed
 
