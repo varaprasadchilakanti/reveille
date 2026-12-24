@@ -38,6 +38,9 @@ before 0.8.0 predate the convention and are left as they were released.
 - With `--ranking`, the JSON carries the report's statement of what the score does not measure as
   `ranking_notice`, and `generate` writes the same sentence to stderr for JSON and CSV, which a
   reader may open without the HTML page that states it.
+- A report written to the default path, which is in the working tree, is followed by a note on
+  stderr when Git's ignore rules do not cover it, since `git add -A` would then commit the names it
+  holds.
 
 ### Changed
 

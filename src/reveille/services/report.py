@@ -1124,6 +1124,34 @@ def _note_ranking_limits(config: ReportConfig, on_notice: Callable[[str], None] 
         _notify(on_notice, RANKING_LIMITS)
 
 
+def unignored_report_note(config: ReportConfig) -> str | None:
+    """Return a note when the written report is in the working tree and Git would add it.
+
+    It holds contributors' names, and addresses unless `--hide-emails` is given. Only
+    Git's "not ignored" gives a note; no answer, or a repository that cannot be read
+    again, gives none.
+
+    Args:
+        config: The configuration the report was written with.
+
+    Returns:
+        The note, or None.
+    """
+    fmt = config.output_format
+    written = config.output_path if fmt == "html" else config.output_path.with_suffix(f".{fmt}")
+    try:
+        ignored = GitReader(config.repo_path).ignores(written.name)
+    except ReveilleError:
+        return None
+    if ignored is not False:
+        return None
+    return (
+        f"'{written.name}' is in the repository's working tree and Git does not ignore it, so "
+        "`git add -A` would commit it with the names it holds. Add it to .gitignore, or pass "
+        "--output."
+    )
+
+
 #: Said when a shallow clone is read, since the history it does not hold is not counted.
 _SHALLOW_NOTE = "This is a shallow clone, so only the history it holds is analysed."
 

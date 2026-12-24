@@ -127,7 +127,8 @@ link in between is not written into (not on Windows). Stopped with SIGTERM or SI
 removes its temporary file and exits 143 or 129.
 
 The default path is inside the working tree and untracked, so `git add -A` would commit it. Add it to
-`.gitignore` or choose another path. A file already at the default path that is not a Reveille
+`.gitignore` or choose another path. When Git's ignore rules (`git check-ignore`) do not cover the
+file written there, a note on stderr says so; when Git gives no answer, nothing is said. A file already at the default path that is not a Reveille
 report, committed or not, is not replaced: the command exits 2 and names it, and `--output` with
 its absolute path replaces it. With `--format json` or `csv` the file checked is
 `reveille-report.json` or `.csv`. `--output reveille-report.html` is read as the default. A bare

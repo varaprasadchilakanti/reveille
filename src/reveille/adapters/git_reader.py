@@ -2896,6 +2896,25 @@ class GitReader:
         # A ref name may hold U+2028 or U+0085, so "\n" alone ends one.
         return len([line for line in listed.split("\n") if line]), grafts.is_file()
 
+    def ignores(self, relative: str) -> bool | None:
+        """Return whether Git's ignore rules exclude a path in the working tree.
+
+        Args:
+            relative: The path from the working tree's root, with `/` between parts.
+
+        Returns:
+            Git's answer; None when Git cannot say: with no working tree, or when a FIFO
+            where it reads ignore rules makes it wait past `STATUS_TIMEOUT_SECONDS`.
+        """
+        # GitPython refuses to run with a deadline on Windows.
+        deadline = {} if sys.platform == "win32" else {"kill_after_timeout": STATUS_TIMEOUT_SECONDS}
+        try:
+            self._git().check_ignore("-q", "--no-index", "--", relative, **deadline)
+        except GitCommandError as exc:
+            # Exit 1 is Git's "not ignored"; anything else is no answer.
+            return False if exc.status == 1 else None
+        return True
+
     def is_shallow(self) -> bool:
         """Report whether the repository is a shallow clone, so figures are partial.
 

@@ -1013,6 +1013,15 @@ def _refuse_what_the_default_cannot_replace(
     raise typer.Exit(code=ExitCode.CANNOT_RUN)
 
 
+def _note_an_unignored_report(report_config: ReportConfig) -> None:
+    """Say when the default report sits in the working tree where `git add -A` takes it."""
+    from reveille.services.report import unignored_report_note
+
+    note = unignored_report_note(report_config)
+    if note is not None:
+        _print_notices([note])
+
+
 def _linked_worktree_of(path: Path) -> Path | None:
     """Return the root of the linked worktree a resolved `path` is in, or None."""
     return next((parent for parent in path.parents if is_a_linked_worktree(parent)), None)
@@ -1449,6 +1458,11 @@ def generate(
     )
     # `--output -` writes only the report to stdout (ADR 0015); no path to check.
     to_stdout = str(merged.get("output_path", output)) == "-"
+    default_path = (
+        not to_stdout
+        and output == Path("reveille-report.html")
+        and "output_path" not in config_kwargs
+    )
     if not to_stdout:
 
         def check() -> None:
@@ -1466,7 +1480,7 @@ def generate(
         _refuse_what_the_default_cannot_replace(
             Path(merged["output_path"]),
             str(merged.get("output_format", "html")),
-            default=output == Path("reveille-report.html") and "output_path" not in config_kwargs,
+            default=default_path,
         )
 
     try:
@@ -1491,6 +1505,8 @@ def generate(
     )
 
     _run_report(report_config, to_stdout=to_stdout, quiet=quiet)
+    if default_path:
+        _note_an_unignored_report(report_config)
 
 
 def _query_config(
