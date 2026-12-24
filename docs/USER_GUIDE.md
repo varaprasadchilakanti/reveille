@@ -526,7 +526,7 @@ branch on these.
 |---|---|---|
 | `0` | Success | The command ran and its answer is affirmative. |
 | `1` | Negative answer | Reveille ran correctly and the state does not satisfy the request: the analysis window has no commits, the repository has none, `brief` finds none since its starting point, no commit changed the path given to `who-changed`, or `repos` finds no repository. |
-| `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, a SHA-256 repository, and every repository while `GIT_CONFIG` is set in the environment), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
+| `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, and a SHA-256 repository), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
 
 When the program reading standard output closes it early, as `| head` does, the command stops and
 exits `0`. The output is cut short, not wrong.

@@ -136,9 +136,10 @@ before 0.8.0 predate the convention and are left as they were released.
 - `mailmap.file` and `mailmap.blob` in Git's configuration were ignored without a word, though
   `git shortlog` applies them. Reveille still reads only the repository's `.mailmap`; a command that
   reads history now warns once when either names another mailmap.
-- With `GIT_CONFIG` set in the environment, every command that reads a repository now exits 2 and
-  says to unset it. `git config` then reads only that file, so the checks Reveille makes on Git's
-  configuration before a read could miss what the repository's own configuration sets.
+- With `GIT_CONFIG` set in the environment, `git config` reads only that file, so the checks
+  Reveille makes on Git's configuration before a read could miss what the repository's own
+  configuration sets. The command now unsets it before running Git, which no other Git command
+  reads (ADR 0039).
 - An empty window advised widening the date range even when no commit lay outside it, and named
   `--exclude-author`, `--exclude-path` or `--exclude-commit` when the filter came from
   `reveille.toml`. It now suggests widening only when a commit lies outside the window, and names an

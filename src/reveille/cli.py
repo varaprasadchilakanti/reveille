@@ -794,6 +794,10 @@ def main(
     ] = None,
 ) -> None:
     """Offline reports of a Git repository's history."""
+    # Read only by `git config`, which it points at one file alone; every other Git
+    # command ignores it. Unset, the checks Reveille makes with `git config` see the
+    # configuration its reads use (ADR 0039). `GitReader` still refuses it.
+    os.environ.pop("GIT_CONFIG", None)
     _stderr_json["on"] = False
     _write_utf8_where_not_a_terminal()
     _exit_cleanly_when_stopped()

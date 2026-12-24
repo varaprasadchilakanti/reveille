@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Vara Prasad Chilakanti
 # SPDX-License-Identifier: Apache-2.0
 
-"""With GIT_CONFIG set, `git config` reads that file alone, so Reveille refuses to read."""
+"""With GIT_CONFIG set, `git config` reads that file alone; the command unsets it (ADR 0039).
+
+The file keeps its name, which ADR 0036 cites; the reader used alone still refuses.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +15,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from reveille.adapters.git_reader import GitReader
 from reveille.cli import ExitCode, app
+from reveille.exceptions import RepositoryError
 
 pytestmark = pytest.mark.integration
 
@@ -58,38 +63,49 @@ def test_without_it_the_worktree_is_refused_as_a_partial_clone(worktree: Path) -
 
 
 @pytest.mark.parametrize("value", [os.devnull, ""], ids=["a file", "empty"])
-def test_with_it_set_reveille_refuses_and_names_it(
+def test_with_it_set_the_repositorys_own_configuration_is_still_checked(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
+    """The command unsets it, so the worktree's promisor is seen as without it."""
     monkeypatch.setenv("GIT_CONFIG", value)
 
     code, stderr = _summary(worktree)
 
     assert code == ExitCode.CANNOT_RUN, stderr
-    assert _REFUSED in stderr
+    assert "is a partial clone" in stderr
+    assert _REFUSED not in stderr
 
 
-def test_with_it_set_the_repository_is_not_blamed_for_its_working_tree(
-    worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_with_it_set_a_repository_is_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file of its own that names a working tree elsewhere changes nothing either."""
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "a").write_text("a", encoding="utf-8")
+    _git(repo, "add", "a")
+    _git(repo, "commit", "-qm", "a")
     other = tmp_path / "other.gitconfig"
     other.write_text(f"[core]\n\tworktree = {tmp_path.as_posix()}\n", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG", str(other))
-    monkeypatch.setenv("GIT_WORK_TREE", str(worktree))
 
-    code, stderr = _summary(worktree)
+    code, output = _summary(repo)
 
-    assert code == ExitCode.CANNOT_RUN, stderr
-    assert _REFUSED in stderr
-    assert "core.worktree" not in stderr
+    assert code == ExitCode.SUCCESS, output
+    assert "1 commit" in output
 
 
-def test_with_it_set_a_repos_row_says_what_to_do(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_with_it_set_a_repos_row_is_read(worktree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIT_CONFIG", "")
 
-    code, output = _run("repos", str(worktree.parent), "--format", "csv")
+    _, output = _run("repos", str(worktree.parent), "--format", "csv")
 
-    assert code == ExitCode.CANNOT_RUN, output
-    assert "unset it and run again" in output
+    assert "unset it and run again" not in output
+    assert "partial clone" in output
+
+
+def test_the_reader_alone_still_refuses_it(worktree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Used as a library, past the command that unsets it, the refusal stands."""
+    monkeypatch.setenv("GIT_CONFIG", os.devnull)
+
+    with pytest.raises(RepositoryError, match=_REFUSED):
+        GitReader(worktree)
