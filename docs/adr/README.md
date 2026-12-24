@@ -61,13 +61,13 @@ it exists.
 | [0029](0029-the-html-names-a-bounded-list.md) | The HTML report names at most 1,000 people, or `--limit` | Accepted | `test_html_names_a_bounded_list.py` |
 | [0030](0030-repos-reads-a-git-link-and-no-store-twice.md) | `repos` reads a `.git` link, and gives a used Git directory no row of its own | Accepted | `test_repos.py::test_a_git_directory_a_working_tree_here_uses_is_not_a_row_of_its_own` |
 | [0031](0031-brief-until-starts-at-a-tag-before-it.md) | `brief --until` starts at the latest tag on or before that day | Accepted | `test_brief_tag_before_until.py` |
-| [0032](0032-gitpython-stays-the-runner.md) | GitPython stays as the Git runner | Proposed | `test_layering.py::test_the_probe_can_actually_see_a_framework` |
-| [0033](0033-line-counts-are-read-in-chunks.md) | Line counts are read in chunks, by up to eight Git processes | Proposed | `test_chunked_history_read.py::test_chunks_give_the_bytes_one_git_log_gives` |
-| [0034](0034-changed-with-lists-co-changed-files.md) | `changed-with` lists the files that changed in the same commits as a path | Proposed | `test_changed_with.py::test_files_are_ranked_by_the_commits_they_shared` |
-| [0035](0035-path-and-commit-exclusions-are-recorded.md) | Path and commit exclusions are recorded as given; author exclusions stay a count | Proposed | `test_provenance.py::test_records_filters_as_stated_parameters` |
-| [0036](0036-how-reveille-runs-git.md) | How Reveille runs Git: no transport, no writes, pinned settings, refusals | Proposed | `test_repository_config_programs.py::test_no_read_runs_the_signature_program` |
-| [0037](0037-what-reveille-may-overwrite.md) | What Reveille may overwrite: a named path, an earlier report, never a link or Git's files | Proposed | `test_default_output_cannot_replace_files.py` |
-| [0038](0038-only-the-repository-mailmap-is-read.md) | Only the repository's own `.mailmap` is read; `mailmap.file` and `mailmap.blob` are named, not applied | Proposed | `test_other_mailmaps_named.py::test_each_key_set_is_named` |
+| [0032](0032-gitpython-stays-the-runner.md) | GitPython stays as the Git runner | Accepted | `test_layering.py::test_the_probe_can_actually_see_a_framework` |
+| [0033](0033-line-counts-are-read-in-chunks.md) | Line counts are read in chunks, by up to eight Git processes | Accepted | `test_chunked_history_read.py::test_chunks_give_the_bytes_one_git_log_gives` |
+| [0034](0034-changed-with-lists-co-changed-files.md) | `changed-with` lists the files that changed in the same commits as a path | Accepted | `test_changed_with.py::test_files_are_ranked_by_the_commits_they_shared` |
+| [0035](0035-path-and-commit-exclusions-are-recorded.md) | Path and commit exclusions are recorded as given; author exclusions stay a count | Accepted | `test_provenance.py::test_records_filters_as_stated_parameters` |
+| [0036](0036-how-reveille-runs-git.md) | How Reveille runs Git: no transport, no writes, pinned settings, refusals | Accepted | `test_repository_config_programs.py::test_no_read_runs_the_signature_program` |
+| [0037](0037-what-reveille-may-overwrite.md) | What Reveille may overwrite: a named path, an earlier report, never a link or Git's files | Accepted | `test_default_output_cannot_replace_files.py` |
+| [0038](0038-only-the-repository-mailmap-is-read.md) | Only the repository's own `.mailmap` is read; `mailmap.file` and `mailmap.blob` are named, not applied | Accepted | `test_other_mailmaps_named.py::test_each_key_set_is_named` |
 
 ## Drift since acceptance
 

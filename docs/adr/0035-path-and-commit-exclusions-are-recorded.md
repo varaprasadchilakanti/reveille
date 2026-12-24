@@ -1,6 +1,6 @@
 # 0035 — Path and commit exclusions are recorded as given; author exclusions stay a count
 
-**Status:** Proposed (2026-12-23). Partly supersedes ADR 0021 (its first decision, for paths and
+**Status:** Accepted (2026-12-24). Proposed 2026-12-23. Partly supersedes ADR 0021 (its first decision, for paths and
 commits).
 
 ## Context

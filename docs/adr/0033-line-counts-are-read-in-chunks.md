@@ -1,6 +1,6 @@
 # 0033 — Line counts are read in chunks, by up to eight Git processes
 
-**Status:** Proposed (2026-11-18). Supersedes in part ADR 0019: its "one `git log` read for the
+**Status:** Accepted (2026-12-24). Proposed 2026-11-18. Supersedes in part ADR 0019: its "one `git log` read for the
 records".
 
 ## Context

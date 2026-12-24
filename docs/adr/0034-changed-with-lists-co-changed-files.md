@@ -1,6 +1,6 @@
 # 0034 — `changed-with` lists the files that changed in the same commits as a path
 
-**Status:** Proposed (2026-12-23).
+**Status:** Accepted (2026-12-24). Proposed 2026-12-23.
 
 ## Context
 

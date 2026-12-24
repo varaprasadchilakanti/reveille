@@ -1,6 +1,6 @@
 # 0038 — Only the repository's own `.mailmap` is read
 
-**Status:** Proposed (2026-12-23).
+**Status:** Accepted (2026-12-24). Proposed 2026-12-23.
 
 ## Context
 

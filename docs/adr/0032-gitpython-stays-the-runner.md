@@ -1,6 +1,6 @@
 # 0032 — GitPython stays as the Git runner
 
-**Status:** Proposed (2026-11-09).
+**Status:** Accepted (2026-12-24). Proposed 2026-11-09.
 
 ## Context
 
