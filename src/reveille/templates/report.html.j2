@@ -1646,6 +1646,9 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            /* On a narrow screen the period goes to its own line, not into a column. */
+            flex-wrap: wrap;
+            gap: 4px 24px;
             margin-top: 56px;
             padding-top: 16px;
             border-top: 1px solid var(--color-border);
@@ -1654,6 +1657,7 @@
             color: var(--color-text-muted);
         }
         .report-footer time { white-space: nowrap; }
+        .report-footer span:last-child { white-space: nowrap; }
         .third-party {
             margin-top: 12px;
             font-size: 11px;
