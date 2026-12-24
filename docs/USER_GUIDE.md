@@ -927,8 +927,9 @@ without an extension, including dotfiles, are one entry; so are lock files. It n
 
 ### Per-Contributor Commit Frequency
 
-Commits per week for up to four listed contributors, in table order, told apart by colour and by
-dash pattern. It is not drawn with fewer than two. It needs JavaScript.
+Commits per week for the four listed contributors with the most commits, told apart by colour and
+by dash pattern. The share donut takes the same people in the same order, so a colour is one person
+in both, with or without `--ranking`. It is not drawn with fewer than two. It needs JavaScript.
 
 ### Who Changed Each Area
 

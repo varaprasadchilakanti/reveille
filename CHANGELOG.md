@@ -54,6 +54,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- With `--ranking`, the per-contributor timeline took the four highest scores and the share donut
+  the four with the most commits, each coloured in its own order, so one colour could be two people
+  in the two charts. Both now take the four with the most commits, in that order.
 - `state` text and Markdown listed staged, modified and untracked paths but not deleted or renamed
   ones, which the JSON lists. They are listed now. A staged rename or deletion is also staged, so
   the counts can add up to more than the paths changed; the text then says how many paths there are.

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -216,3 +217,32 @@ class TestChartHeightIsBounded:
         larger = json.loads(_build_hotspot_chart(self._files(12)))
 
         assert small["layout"]["height"] < larger["layout"]["height"] <= _MAX_CHART_HEIGHT
+
+
+@pytest.mark.unit
+class TestAPersonKeepsOneColourAcrossCharts:
+    """With --ranking the timeline coloured by score order and the pie by commits."""
+
+    def _scored_against_commits(self) -> list[RankedContributor]:
+        # In score order, with commits rising down the list, as recency can make it.
+        ranked = _ranked(5)
+        return [
+            replace(r, composite_score=float(100 - i), stats=replace(r.stats, commit_count=10 + i))
+            for i, r in enumerate(ranked)
+        ]
+
+    def test_each_person_has_the_same_colour_in_the_timeline_and_the_pie(self) -> None:
+        ranked = self._scored_against_commits()
+        commits = [
+            replace(c, author_email=r.stats.email, author_name=r.stats.name)
+            for r, c in zip(ranked, _commits(5), strict=False)
+        ]
+
+        timeline = json.loads(_build_contributor_timeline_chart(commits, ranked))["data"]
+        pie = json.loads(_build_commit_share_pie(ranked))["data"][0]
+        in_pie = dict(zip(pie["labels"], pie["marker"]["colors"], strict=True))
+        in_timeline = {trace["name"]: trace["line"]["color"] for trace in timeline}
+
+        assert set(in_timeline) == set(in_pie) - {_OTHER_LABEL}, "the same people are shown"
+        for name, colour in in_timeline.items():
+            assert in_pie[name] == colour, f"{name} is two colours"

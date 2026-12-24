@@ -1717,8 +1717,10 @@ def _build_contributor_timeline_chart(
 ) -> str:
     """Build a weekly commit-count line chart per contributor.
 
-    One trace per listed contributor in rank order, at most `_MAX_SERIES`, as
-    colours would repeat beyond it; everyone stays in the table and heatmap.
+    One trace for each of the `_MAX_SERIES` contributors with the most commits, as
+    colours would repeat beyond it; everyone stays in the table and heatmap. The
+    share pie takes the same people in the same order, so a colour is one person in
+    both, with or without the ranking.
 
     Args:
         commits: Commits in the analysis window.
@@ -1731,7 +1733,7 @@ def _build_contributor_timeline_chart(
     if not commits or len(ranked) < 2:
         return "null"
 
-    shown = ranked[:_MAX_SERIES]
+    shown = _by_commits(ranked)[:_MAX_SERIES]
     # Over the full list: ambiguity is relative to everyone in the report.
     labels = _contributor_labels(ranked)
     weekly_per_email: dict[str, dict[str, int]] = {r.stats.email.lower(): {} for r in shown}
@@ -1909,6 +1911,14 @@ def _build_contributor_lines_chart(ranked: list[RankedContributor]) -> str:
     return _to_json(fig)
 
 
+def _by_commits(ranked: list[RankedContributor]) -> list[RankedContributor]:
+    """Order contributors by commits, most first; ties keep the order given.
+
+    The timeline and the share pie colour people by this order, not the ranking's.
+    """
+    return sorted(ranked, key=lambda r: r.stats.commit_count, reverse=True)
+
+
 def _build_commit_share_pie(ranked: list[RankedContributor], unlisted_commits: int = 0) -> str:
     """Build a donut chart showing each contributor's share of total commits.
 
@@ -1926,7 +1936,7 @@ def _build_commit_share_pie(ranked: list[RankedContributor], unlisted_commits: i
         return "null"
 
     display = _contributor_labels(ranked)
-    sorted_r = sorted(ranked, key=lambda r: r.stats.commit_count, reverse=True)
+    sorted_r = _by_commits(ranked)
     labels, values = _aggregate_pie_data(
         [(display[r.stats.email.lower()], r.stats.commit_count) for r in sorted_r]
     )
