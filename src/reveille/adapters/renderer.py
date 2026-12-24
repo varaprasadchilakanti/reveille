@@ -1778,7 +1778,7 @@ def _build_contributor_timeline_chart(
     layout = _base_layout()
     layout["xaxis"] = _week_axis(all_weeks)
     layout["showlegend"] = True
-    layout["legend"] = {"orientation": "h", "y": 1.12, "x": 0}
+    layout["legend"] = _top_legend()
     fig.update_layout(
         **layout,
         xaxis_title="Week",
@@ -1905,7 +1905,7 @@ def _build_contributor_lines_chart(ranked: list[RankedContributor]) -> str:
         **layout,
         barmode="group",
         yaxis_title="Lines",
-        legend={"orientation": "h", "y": 1.12, "x": 0},
+        legend=_top_legend(),
         height=340,
     )
     return _to_json(fig)
@@ -2209,7 +2209,7 @@ def _build_lorenz_chart(counts: list[int]) -> str:
 
     layout = _base_layout()
     layout["showlegend"] = True
-    layout["legend"] = {"orientation": "h", "y": 1.14, "x": 0}
+    layout["legend"] = _top_legend()
     fig.update_layout(
         **layout,
         xaxis_title="Share of contributors (%)",
@@ -2393,6 +2393,15 @@ def _pie_colors(n: int, has_other: bool = False) -> list[str]:
 # ------------------------------------------------------------------
 # Layout helpers
 # ------------------------------------------------------------------
+
+
+def _top_legend() -> dict[str, Any]:
+    """Return a one-row legend above the plot that wraps upwards, not over the data.
+
+    Anchored at its bottom edge, a legend that wraps on a narrow screen grows into
+    the top margin; anchored at its top, its second row covered the plot.
+    """
+    return {"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"}
 
 
 def _base_layout() -> dict[str, Any]:

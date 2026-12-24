@@ -54,6 +54,10 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- In the report, the heatmap's colour bar labelled 0 beside a blue, although a day without commits
+  is drawn blank. The bar now starts at 1.
+- On a narrow screen, the legends of the per-contributor timeline, the Lorenz curve and the lines
+  chart wrapped onto the plot and covered data. They now wrap upwards, above it.
 - With `--ranking`, the per-contributor timeline took the four highest scores and the share donut
   the four with the most commits, each coloured in its own order, so one colour could be two people
   in the two charts. Both now take the four with the most commits, in that order.
