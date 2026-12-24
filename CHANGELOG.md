@@ -33,8 +33,14 @@ before 0.8.0 predate the convention and are left as they were released.
 - `schema_version` 1.4: `provenance.filters.exclude_commits` and `provenance.commits_excluded_by_id`
   in `generate`, `repository.exclude_authors_count`, `repository.exclude_commits` and
   `repository.commits_excluded_by_id` in `summary`, `repository.exclude_authors_count` and
-  `repository.exclude_paths` in `brief`, and the `changed-with` document. Every 1.3 field is
-  unchanged.
+  `repository.exclude_paths` in `brief`, the `changed-with` document, and `ranking_notice` in
+  `generate` with `--ranking`. Every 1.3 field is unchanged.
+- With `--ranking`, the JSON carries the report's statement of what the score does not measure as
+  `ranking_notice`, and `generate` writes the same sentence to stderr for JSON and CSV, which a
+  reader may open without the HTML page that states it.
+- A report written to the default path, which is in the working tree, is followed by a note on
+  stderr when Git's ignore rules do not cover it, since `git add -A` would then commit the names it
+  holds.
 
 ### Changed
 
@@ -43,9 +49,20 @@ before 0.8.0 predate the convention and are left as they were released.
   series to a chroma floor.
 - The README leads with when Reveille helps, its privacy and security properties, and what an agent
   receives, before what it is not.
+- SECURITY.md shows how to rebuild a release and compare its hashes with PyPI's, and how to check
+  with `strace` that a run makes no network call and leaves `.git` unchanged.
 
 ### Fixed
 
+- `repos --until` before a repository's first commit showed the row `empty` with no reason. It now
+  says how many commits are dated after `--until` and how to count them, as a window ending today
+  does; a later commit Git cannot read leaves the row without a reason, not `not_read`.
+- `who-changed` and `changed-with` on a file renamed in the window counted only the commits since
+  the rename, without saying so. The counts are unchanged; a notice now names the old path, the
+  commit that renamed it, and the command to ask the old path.
+- A current branch whose reference Git cannot read, loose or in `packed-refs`, read as a repository
+  with no commits (exit 1, and `state` exit 0). Each command now exits 2 and says the repository
+  is damaged, and `repos` lists it as not read. A branch with no commits yet is unchanged.
 - A named pipe or device at `info/sparse-checkout`, `info/exclude`, `info/attributes` or an
   operation's file (`BISECT_START`, `BISECT_LOG`, `CHERRY_PICK_HEAD`, `rebase-merge/head-name`)
   made Git wait until Reveille's time limit, up to 300 seconds. It is now refused at once (exit 2),
@@ -125,9 +142,10 @@ before 0.8.0 predate the convention and are left as they were released.
 - `mailmap.file` and `mailmap.blob` in Git's configuration were ignored without a word, though
   `git shortlog` applies them. Reveille still reads only the repository's `.mailmap`; a command that
   reads history now warns once when either names another mailmap.
-- With `GIT_CONFIG` set in the environment, every command that reads a repository now exits 2 and
-  says to unset it. `git config` then reads only that file, so the checks Reveille makes on Git's
-  configuration before a read could miss what the repository's own configuration sets.
+- With `GIT_CONFIG` set in the environment, `git config` reads only that file, so the checks
+  Reveille makes on Git's configuration before a read could miss what the repository's own
+  configuration sets. The command now unsets it before running Git, which no other Git command
+  reads (ADR 0039).
 - An empty window advised widening the date range even when no commit lay outside it, and named
   `--exclude-author`, `--exclude-path` or `--exclude-commit` when the filter came from
   `reveille.toml`. It now suggests widening only when a commit lies outside the window, and names an

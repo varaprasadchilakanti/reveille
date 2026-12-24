@@ -1,6 +1,6 @@
 # 0036 — How Reveille runs Git
 
-**Status:** Proposed (2026-12-23).
+**Status:** Accepted (2026-12-24). Proposed 2026-12-23.
 
 ## Context
 

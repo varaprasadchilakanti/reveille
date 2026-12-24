@@ -399,6 +399,7 @@ class TestFilesystemWrites:
             "ls_tree",
             "status",
             "show_ref",
+            "check_ignore",
         }
     )
 

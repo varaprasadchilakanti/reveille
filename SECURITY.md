@@ -119,6 +119,39 @@ generator must match too: `make sbom` and the release job both install it from
 generator's own dependencies unpinned, so regenerating one of their SBOMs today can differ in the
 recorded library version.
 
+### Rebuilding a release
+
+The wheel and sdist on PyPI can be rebuilt from the tagged commit and compared by hash. The
+release job runs `poetry build` with Poetry 2.4.2 and without `SOURCE_DATE_EPOCH`, so Poetry gives
+every file its fixed date; set that variable and the bytes differ.
+
+```console
+$ git clone https://github.com/varaprasadchilakanti/reveille && cd reveille
+$ git checkout vX.Y.Z
+$ env -u SOURCE_DATE_EPOCH poetry build
+$ sha256sum dist/*
+```
+
+Compare the two hashes with the SHA256 values on the release's "Download files" page on PyPI.
+v0.11.0 rebuilds to the published hashes of both files.
+
+### Checking the runtime claims yourself
+
+Two claims can be checked on a repository of your own without reading the code, on Linux with `strace`:
+that a run opens no network connection, and that it leaves the repository's Git data unchanged.
+
+```console
+$ find .git -type f -exec sha256sum {} + | sort > /tmp/before
+$ strace -f -qq -e trace=%network -e signal=none -o /tmp/net.txt \
+    reveille generate -o /tmp/report.html
+$ wc -l < /tmp/net.txt
+$ find .git -type f -exec sha256sum {} + | sort | diff /tmp/before - && echo unchanged
+```
+
+`/tmp/net.txt` lists every network system call made by Reveille and the Git processes it started;
+on v0.11.0 it is empty. The check covers the commands and repository it is run on, not every path
+through the code; the tests named in the Threat Model below cover more.
+
 ## Project Posture
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/varaprasadchilakanti/reveille/badge)](https://scorecard.dev/viewer/?uri=github.com/varaprasadchilakanti/reveille)

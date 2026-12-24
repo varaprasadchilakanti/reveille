@@ -2290,10 +2290,7 @@
             {{ (w.commits * 100)|round|int }}%, lines changed
             {{ (w.lines * 100)|round|int }}%, days with a commit
             {{ (w.consistency * 100)|round|int }}% and recency
-            {{ (w.recency * 100)|round|int }}%. The score measures how much and how
-            regularly each person committed in this window. It does not measure
-            contribution, productivity or value, and it is not fit for judging
-            individuals. The weights are a stated choice, not a validated model.
+            {{ (w.recency * 100)|round|int }}%. {{ ranking_limits }}
         </p>
         {% endif %}
         {% set table_rows = derived.html_listed|length %}

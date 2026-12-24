@@ -401,6 +401,7 @@
     "provenance.replace_refs_not_followed",
     "provenance.reveille_version",
     "provenance.shallow_clone",
+    "ranking_notice",
     "schema_version"
    ],
    "summary": [

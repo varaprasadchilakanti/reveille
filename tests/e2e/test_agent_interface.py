@@ -18,6 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from reveille.cli import ExitCode, app
+from reveille.domain.ranking import RANKING_LIMITS
 
 
 @pytest.fixture(scope="module")
@@ -88,6 +89,53 @@ class TestOutputToStdout:
 
         assert code == ExitCode.SUCCESS
         assert out.lstrip().lower().startswith("<!doctype html>")
+
+
+@pytest.mark.e2e
+class TestRankingLimitsTravelWithTheScore:
+    """A CSV has no place for what the score does not measure, so stderr says it."""
+
+    @pytest.mark.parametrize("output_format", ["json", "csv"])
+    @pytest.mark.parametrize("to_file", [False, True], ids=["stdout", "file"])
+    def test_a_ranked_file_is_followed_by_the_limit_on_stderr(
+        self, repo: Path, tmp_path: Path, output_format: str, to_file: bool
+    ) -> None:
+        target = tmp_path / f"r.{output_format}"
+        code, out, err = _run(
+            "generate",
+            "--repo",
+            str(repo),
+            "--ranking",
+            "--format",
+            output_format,
+            "-o",
+            str(target) if to_file else "-",
+        )
+        document = target.read_text(encoding="utf-8") if to_file else out
+
+        assert code == ExitCode.SUCCESS, err
+        assert "Commander" in document or "Private" in document, "positive control: scored"
+        assert " ".join(err.split()).count(RANKING_LIMITS) == 1
+        # The JSON carries it as `ranking_notice`; the CSV stays rows only.
+        assert (RANKING_LIMITS in document) is (output_format == "json")
+
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["--format", "json", "-o", "-"],
+            ["--format", "csv", "-o", "-"],
+            ["--ranking", "-o", "{out}"],
+        ],
+        ids=["json-unranked", "csv-unranked", "html-ranked"],
+    )
+    def test_no_limit_on_stderr_without_a_ranked_file_or_beside_the_page(
+        self, repo: Path, tmp_path: Path, argv: list[str]
+    ) -> None:
+        args = [a.format(out=tmp_path / "r.html") for a in argv]
+        code, _, err = _run("generate", "--repo", str(repo), *args)
+
+        assert code == ExitCode.SUCCESS, err
+        assert "not fit for judging" not in err
 
 
 @pytest.mark.e2e

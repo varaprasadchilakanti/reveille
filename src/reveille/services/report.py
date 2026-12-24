@@ -47,7 +47,7 @@ from reveille.domain.models import (
     ReportData,
 )
 from reveille.domain.pseudonyms import hide_emails
-from reveille.domain.ranking import rank_contributors
+from reveille.domain.ranking import RANKING_LIMITS, rank_contributors
 from reveille.domain.repositories import (
     MAX_SEARCH_DEPTH,
     RepositoryActivity,
@@ -87,6 +87,7 @@ def generate_report(
     """
     report_data = build_report_data(config, on_progress, on_notice)
     _note_cut_csv(config, report_data, on_notice)
+    _note_ranking_limits(config, on_notice)
     renderer = Renderer()
     paths: list[Path] = []
     if config.output_format == "html":
@@ -110,6 +111,7 @@ def report_text(
     """
     report_data = build_report_data(config, on_progress, on_notice)
     _note_cut_csv(config, report_data, on_notice)
+    _note_ranking_limits(config, on_notice)
     renderer = Renderer()
     if config.output_format == "json":
         return renderer.json_text(report_data)
@@ -243,6 +245,13 @@ def _commits_changing(
         )
     if reader.is_shallow():
         _notify(on_notice, _SHALLOW_NOTE)
+    # Git reads a path's history without following a rename; say where the rest is.
+    if (old := reader.renamed_into(commits[-1].sha, path)) is not None:
+        _notify(
+            on_notice,
+            f"'{path}' was renamed from '{old}' in {commits[-1].sha[:12]}; its commits before "
+            f"that are counted under the old path: reveille {command} {shell_word(old)}",
+        )
     first = min(c.timestamp.date() for c in commits)
     window_end = cutoff if cutoff is not None else _resolve_window_end(config, commits)
     return reader, tip, commits, (max(config.since, first) if config.since else first, window_end)
@@ -588,9 +597,7 @@ def _repository_row(
         )
         matched = set(reader.matched_exclusions)
         if last_commit is None:
-            # A default window ends today; `--until` is taken as asked.
-            cutoff = end if until is None else None
-            row = replace(row, reason=_why_none_counted(reader, exclude_authors, cutoff))
+            row = replace(row, reason=_why_none_counted(reader, exclude_authors, end, until))
         return row, matched
     except ReveilleError as exc:
         # The first sentence, with the repository's own path made relative.
@@ -711,30 +718,41 @@ def _read_or_empty(
 
 
 def _why_none_counted(
-    reader: GitReader, exclude_authors: list[str], cutoff: datetime.date | None
+    reader: GitReader,
+    exclude_authors: list[str],
+    end: datetime.date,
+    until: datetime.date | None,
 ) -> str | None:
     """Say why a repository with no commit counted is empty, when it has commits.
 
-    For a window ending today, the history is read as `summary` reads it: whole,
-    with commits dated after today counted apart.
+    The history is read as `summary` reads it: whole, with commits dated after the
+    window's last day counted apart.
 
     Args:
         reader: The repository's reader.
         exclude_authors: As given.
-        cutoff: A default window's last day, or None for `--until`.
+        end: The window's last day.
+        until: `--until` as given, or None for a window ending today.
 
     Returns:
         The reason, or None for a repository with no commit to count.
 
     Raises:
-        RepositoryError: If it has commits and none could be read, as in `summary`.
+        RepositoryError: For a window ending today, if it has commits and none could
+            be read, as in `summary`.
     """
-    dated_after = 0
-    if cutoff is not None:
-        _read_or_empty(reader, None, None, exclude_authors, cutoff)
-        dated_after = reader.commits_dated_after
-    if dated_after and cutoff is not None:
-        return _dated_after_reason(dated_after, cutoff)
+    try:
+        if until is not None and not reader.head_is_born():
+            return reader.commits_on_another_branch()
+        _read_or_empty(reader, None, None, exclude_authors, end)
+    except ReveilleError:
+        if until is None:
+            raise
+        # `--until` was read as asked; a later commit Git cannot read loses the
+        # reason, not the row.
+        return reader.commits_on_another_branch()
+    if reader.commits_dated_after:
+        return _dated_after_reason(reader.commits_dated_after, end)
     return reader.commits_on_another_branch()
 
 
@@ -1103,6 +1121,44 @@ def _note_cut_csv(
             f"The CSV lists {config.limit:,} of {listed:,} contributors (--limit); "
             "the JSON states the totals.",
         )
+
+
+def _note_ranking_limits(config: ReportConfig, on_notice: Callable[[str], None] | None) -> None:
+    """Say what the score does not measure when it leaves in JSON or CSV.
+
+    The HTML prints it beside the score and the JSON carries it as `ranking_notice`;
+    a CSV has no place for it, and a reader of either file may never see the HTML.
+    """
+    if config.ranking_enabled and config.output_format in ("json", "csv"):
+        _notify(on_notice, RANKING_LIMITS)
+
+
+def unignored_report_note(config: ReportConfig) -> str | None:
+    """Return a note when the written report is in the working tree and Git would add it.
+
+    It holds contributors' names, and addresses unless `--hide-emails` is given. Only
+    Git's "not ignored" gives a note; no answer, or a repository that cannot be read
+    again, gives none.
+
+    Args:
+        config: The configuration the report was written with.
+
+    Returns:
+        The note, or None.
+    """
+    fmt = config.output_format
+    written = config.output_path if fmt == "html" else config.output_path.with_suffix(f".{fmt}")
+    try:
+        ignored = GitReader(config.repo_path).ignores(written.name)
+    except ReveilleError:
+        return None
+    if ignored is not False:
+        return None
+    return (
+        f"'{written.name}' is in the repository's working tree and Git does not ignore it, so "
+        "`git add -A` would commit it with the names it holds. Add it to .gitignore, or pass "
+        "--output."
+    )
 
 
 #: Said when a shallow clone is read, since the history it does not hold is not counted.

@@ -54,6 +54,7 @@ _PINNED = {
 # added here on purpose. Options ending in `=` take any value.
 _OPTIONS = {
     "cat-file": {"-s", "blob"},
+    "check-ignore": {"--no-index", "-q"},
     "config": {
         "--file",
         "--get",

@@ -38,6 +38,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from reveille.adapters.git_reader import GitReader
@@ -1268,19 +1269,26 @@ class TestAnalysisNeverModifiesTheRepository:
     why the static guard stays. Two guards, neither sufficient alone.
     """
 
-    @pytest.mark.parametrize(
-        "command",
-        [
-            ["summary", "--format", "json"],
-            ["summary", "--exclude-path", "zz", "--exclude-author", "x@e.test"],
-            ["brief", "--since", "2000-01-01", "--format", "json"],
-            ["who-changed", "a.txt"],
-            ["validate"],
-            ["state", "--format", "json"],
-            ["repos"],
-        ],
-        ids=lambda c: "-".join(c[:2]),
+    _COMMANDS = (
+        ["summary", "--format", "json"],
+        ["summary", "--exclude-path", "zz", "--exclude-author", "x@e.test"],
+        ["brief", "--since", "2000-01-01", "--format", "json"],
+        ["who-changed", "a.txt"],
+        ["changed-with", "a.txt"],
+        ["validate"],
+        ["state", "--format", "json"],
+        ["repos"],
     )
+    # `generate` and `init` write a file, so the empty-directory check cannot hold
+    # (`generate` has the next test); the rest open no repository.
+    _ELSEWHERE = frozenset({"generate", "init", "capabilities", "skill", "help"})
+
+    def test_every_other_command_is_listed(self) -> None:
+        """A new command fails here until it is added to `_COMMANDS`."""
+        listed = {command[0] for command in self._COMMANDS}
+        assert listed == set(typer.main.get_command(app).commands) - self._ELSEWHERE
+
+    @pytest.mark.parametrize("command", _COMMANDS, ids=lambda c: "-".join(c[:2]))
     def test_no_other_command_writes_into_the_repository_or_where_it_runs(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: list[str]
     ) -> None:

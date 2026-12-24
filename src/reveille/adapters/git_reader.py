@@ -1493,7 +1493,8 @@ class GitReader:
         as empty.
 
         Raises:
-            RepositoryError: If HEAD exists but names no commit Git can read.
+            RepositoryError: If HEAD exists but names no commit Git can read, or the
+                branch it names has a reference Git cannot read.
         """
         try:
             self._git().rev_parse("--quiet", "--verify", "--end-of-options", "HEAD^{commit}")
@@ -1504,11 +1505,22 @@ class GitReader:
         try:
             self._git().rev_parse("--quiet", "--verify", "--end-of-options", "HEAD")
         except GitCommandError:
-            return False  # no such ref: unborn
-        raise RepositoryError(
-            f"HEAD in '{self._repo_path}' names an object that is missing or is not a "
-            "commit, so the repository is damaged. Run `git fsck` to see what is wrong."
-        )
+            pass
+        else:
+            raise RepositoryError(
+                f"HEAD in '{self._repo_path}' names an object that is missing or is not a "
+                "commit, so the repository is damaged. Run `git fsck` to see what is wrong."
+            )
+        try:
+            # Names an unborn HEAD's branch; fails when that branch's reference holds
+            # something Git cannot read, loose or in packed-refs.
+            self._git().symbolic_ref("--quiet", "HEAD")
+        except GitCommandError as exc:
+            raise RepositoryError(
+                f"The current branch in '{self._repo_path}' has a reference Git cannot read, "
+                "so the repository is damaged. Run `git fsck` to see what is wrong."
+            ) from exc
+        return False
 
     def ever_changed(self, path: str, rev: str) -> bool | None:
         """Return whether any commit reachable from `rev` changed a path, or None if unknown.
@@ -2270,6 +2282,8 @@ class GitReader:
                 status.branch = str(self._git().symbolic_ref("--short", "HEAD")).strip()
             except GitCommandError:
                 status.branch = None
+        if status.head is None:
+            self.head_is_born()  # an unreadable branch reference reads as unborn above
         head_time = self._commit_time(status.head) if status.head else None
         tips = self._branch_tips()
         tag, since_tag = self._latest_tag(status.head)
@@ -2605,6 +2619,32 @@ class GitReader:
                 found.append((order[commit], name))
         return [name for _, name in sorted(found)]
 
+    def renamed_into(self, sha: str, path: str) -> str | None:
+        """Return the path a commit renamed to `path`, or None if it did not.
+
+        One `git log -1 --name-status` of the commit: names and statuses only, with
+        renames found as every history read here finds them (`diff.renames`).
+
+        Args:
+            sha: A full commit ID.
+            path: A repository-relative file path, as the history read gives paths.
+
+        Returns:
+            The old path, or None when the commit renamed nothing to `path` or Git
+            could not say.
+        """
+        try:
+            out = str(
+                self._git().log("-1", "--name-status", "--format=%H", "--end-of-options", sha)
+            )
+        except GitCommandError:
+            return None
+        for line in out.splitlines()[1:]:
+            fields = line.split("\t")
+            if len(fields) == 3 and fields[0].startswith("R") and _unquote_path(fields[2]) == path:
+                return _unquote_path(fields[1])
+        return None
+
     def changed_files(
         self, shas: Sequence[str], exclude_paths: Sequence[str] = ()
     ) -> list[ChangedFiles]:
@@ -2855,6 +2895,25 @@ class GitReader:
         grafts = common / "info" / "grafts"
         # A ref name may hold U+2028 or U+0085, so "\n" alone ends one.
         return len([line for line in listed.split("\n") if line]), grafts.is_file()
+
+    def ignores(self, relative: str) -> bool | None:
+        """Return whether Git's ignore rules exclude a path in the working tree.
+
+        Args:
+            relative: The path from the working tree's root, with `/` between parts.
+
+        Returns:
+            Git's answer; None when Git cannot say: with no working tree, or when a FIFO
+            where it reads ignore rules makes it wait past `STATUS_TIMEOUT_SECONDS`.
+        """
+        # GitPython refuses to run with a deadline on Windows.
+        deadline = {} if sys.platform == "win32" else {"kill_after_timeout": STATUS_TIMEOUT_SECONDS}
+        try:
+            self._git().check_ignore("-q", "--no-index", "--", relative, **deadline)
+        except GitCommandError as exc:
+            # Exit 1 is Git's "not ignored"; anything else is no answer.
+            return False if exc.status == 1 else None
+        return True
 
     def is_shallow(self) -> bool:
         """Report whether the repository is a shallow clone, so figures are partial.

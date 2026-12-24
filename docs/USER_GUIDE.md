@@ -127,7 +127,8 @@ link in between is not written into (not on Windows). Stopped with SIGTERM or SI
 removes its temporary file and exits 143 or 129.
 
 The default path is inside the working tree and untracked, so `git add -A` would commit it. Add it to
-`.gitignore` or choose another path. A file already at the default path that is not a Reveille
+`.gitignore` or choose another path. When Git's ignore rules (`git check-ignore`) do not cover the
+file written there, a note on stderr says so; when Git gives no answer, nothing is said. A file already at the default path that is not a Reveille
 report, committed or not, is not replaced: the command exits 2 and names it, and `--output` with
 its absolute path replaces it. With `--format json` or `csv` the file checked is
 `reveille-report.json` or `.csv`. `--output reveille-report.html` is read as the default. A bare
@@ -423,7 +424,8 @@ line counts. A path no commit in the window changed is a negative answer (exit 1
 inside a submodule or a nested clone: that history is another repository's, so it is refused (exit
 2) with the command to ask that repository. A submodule that is not checked out, or is in a bare
 repository, is found from the commit's tree and refused the same way. Renames are not followed:
-history from before a rename belongs to the old path.
+history from before a rename belongs to the old path. When the oldest commit counted renamed a
+file to the path asked, a notice names the old path, the commit and the command to ask it.
 
 ### `reveille changed-with`
 
@@ -440,7 +442,7 @@ listed. A commit that changed more than 50 files, such as a reformat, a rename s
 code, is left out and counted; files left out by `--exclude-path` still count towards the 50. In a
 shallow clone, the oldest commit is left out and counted too: its parent is not in the clone, so Git
 lists every file in its tree as changed. Renames are read as a deletion and an addition, and are not
-followed. It names no one, and reads no line counts and no file contents. Files that changed
+followed; the old path can be listed beside the new, and a notice names it, as for `who-changed`. It names no one, and reads no line counts and no file contents. Files that changed
 together did so in the past; that does not show that one depends on the other. A path no commit in
 the window changed is a negative answer (exit 1), and a path inside a submodule is refused as for
 `who-changed`.
@@ -460,10 +462,11 @@ days, **dormant** beyond that, **empty** with no commit counted (none, or none l
 `--exclude-author`). Every format states the rules
 ([ADR 0026](adr/0026-many-repositories-one-row-each.md)). An `empty` row whose repository has
 commits gives the reason: its HEAD names a branch with no commits while a branch or tag has some
-(a mirror whose default branch was renamed), or, in a window that ends today, every commit is dated
-after today. With `--until` the window is taken as asked, so a repository begun after it is `empty`
-with no reason. When, in a window that ends today, the repository has commits and none could be
-read, the row is `not_read`, as `summary` there exits 2.
+(a mirror whose default branch was renamed), or every commit is dated after the window's last day:
+today, or `--until`. With `--until` the window is taken as asked, so such a repository is `empty`,
+and if a commit after it cannot be read the row gives no reason rather than becoming `not_read`.
+When, in a window that ends today, the repository has commits and none could be read, the row is
+`not_read`, as `summary` there exits 2.
 
 - **What counts as a repository:** a directory holding `.git`, or a bare repository (`HEAD`,
   `objects` and `refs`), so a folder of server-side mirrors works. The search goes one level down
@@ -525,7 +528,7 @@ branch on these.
 |---|---|---|
 | `0` | Success | The command ran and its answer is affirmative. |
 | `1` | Negative answer | Reveille ran correctly and the state does not satisfy the request: the analysis window has no commits, the repository has none, `brief` finds none since its starting point, no commit changed the path given to `who-changed`, or `repos` finds no repository. |
-| `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, a SHA-256 repository, and every repository while `GIT_CONFIG` is set in the environment), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
+| `2` | Could not run | An invalid flag value, malformed configuration, a path that is not a readable Git repository (including one Git refuses because another user owns it, and a SHA-256 repository), an output location that cannot be written, `brief` with no starting point in a repository without a tag, commits in the window that could not be read, or an error Reveille did not anticipate. |
 
 When the program reading standard output closes it early, as `| head` does, the command stops and
 exits `0`. The output is cut short, not wrong.
@@ -697,8 +700,9 @@ mkdir -p .claude/skills/reveille && reveille skill --format skill > .claude/skil
   | Shallow clone | `provenance.shallow_clone` | `repository.shallow_clone` | `repository.shallow` | — | — | `repositories[].shallow_clone` |
 
 - **`notice`** is the sentence printed under the HTML header and with every `summary`.
-- The scoring fields are present only with `--ranking`. `rank` (table order: by commits, or by
-  score with `--ranking`) is always present. The raw commit list is not included.
+- The scoring fields are present only with `--ranking`, and so is `ranking_notice`: the sentence
+  the HTML prints beside the score, on what it does not measure. `rank` (table order: by commits,
+  or by score with `--ranking`) is always present. The raw commit list is not included.
 
 **CSV** is the contributor table alone, UTF-8 with a byte-order mark so Excel reads it correctly;
 written to stdout (`-o -`) it has no mark, so a pipe gets plain UTF-8.
@@ -706,7 +710,9 @@ Columns: `rank`, `name`, `email`, `commits`, `lines_added`, `lines_deleted`, `ne
 `active_days`, `last_commit_date`, `co_authored_commits`, then `automated` (`true` for a `[bot]`
 identity, the rule `derived.automated_accounts` counts by), always last. With `--ranking`,
 `designation`, `tier`, `composite_score` and `percentile` are added and `rank` is a ranking;
-without it `rank` is table order only. Each JSON contributor carries `automated` too. Cells that a
+without it `rank` is table order only. A CSV has no place for what the score does not measure, so
+with `--ranking` `generate` writes that sentence to stderr, as it does for the JSON. Each JSON
+contributor carries `automated` too. Cells that a
 spreadsheet would read as a formula are prefixed with `'`.
 
 **HTML** is one self-contained file of about 1.7 MB, most of it the embedded chart library (the

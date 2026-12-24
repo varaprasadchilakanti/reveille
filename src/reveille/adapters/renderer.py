@@ -59,6 +59,7 @@ from reveille.domain.models import (
 )
 from reveille.domain.profile import ProfileAxis, repository_profile
 from reveille.domain.pseudonyms import HIDDEN_DOMAIN
+from reveille.domain.ranking import RANKING_LIMITS
 from reveille.domain.repositories import (
     QUIET_UNTIL_DAYS,
     STATUSES,
@@ -286,6 +287,7 @@ class Renderer:
                 derived=derived,
                 co_authored=commits_with_co_authors(data.commits),
                 notice=_NOTICE,
+                ranking_limits=RANKING_LIMITS,
                 plotly_js=plotly_js,
                 third_party_notices=_vendored("THIRD-PARTY-NOTICES.txt"),
                 script_sources=_script_sources,
@@ -394,6 +396,8 @@ class Renderer:
                     "weights": data.provenance.ranking_weights,
                 },
             },
+            # Schema 1.4: what the score does not measure, carried with it (ADR 0010).
+            **({"ranking_notice": RANKING_LIMITS} if data.provenance.ranking_enabled else {}),
             "contributors": [
                 {
                     "rank": i + 1,

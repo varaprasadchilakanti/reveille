@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from reveille.cli import ExitCode, app
@@ -69,31 +70,29 @@ def hostile(tmp_path: Path) -> tuple[Path, Path]:
 
 
 _EXCLUDING = ["--exclude-author", "nobody@e.test"]
+_COMMANDS = {
+    "generate": ["generate", "-o", "-", *_EXCLUDING],
+    "summary": ["summary", *_EXCLUDING],
+    # The head commit changed no file: with a path excluded it is read by hash.
+    "summary-excluding-a-path": ["summary", "--exclude-path", "zz"],
+    "who-changed": ["who-changed", "a.txt", *_EXCLUDING],
+    "changed-with": ["changed-with", "a.txt", *_EXCLUDING],
+    "validate": ["validate"],
+    "state": ["state"],
+    "brief": ["brief", "--since", "2000-01-01", *_EXCLUDING],
+}
+# Opens no repository; `repos` takes a directory and has its own test below.
+_NOT_HERE = {"init", "capabilities", "skill", "help", "repos"}
+
+
+def test_every_command_that_reads_a_repository_is_listed() -> None:
+    """A new command fails here until it is added to `_COMMANDS`."""
+    listed = {argv[0] for argv in _COMMANDS.values()}
+    assert listed == set(typer.main.get_command(app).commands) - _NOT_HERE
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    "command",
-    [
-        ["generate", "-o", "-", *_EXCLUDING],
-        ["summary", *_EXCLUDING],
-        # The head commit changed no file: with a path excluded it is read by hash.
-        ["summary", "--exclude-path", "zz"],
-        ["who-changed", "a.txt", *_EXCLUDING],
-        ["validate"],
-        ["state"],
-        ["brief", "--since", "2000-01-01", *_EXCLUDING],
-    ],
-    ids=[
-        "generate",
-        "summary",
-        "summary-excluding-a-path",
-        "who-changed",
-        "validate",
-        "state",
-        "brief",
-    ],
-)
+@pytest.mark.parametrize("command", _COMMANDS.values(), ids=_COMMANDS.keys())
 def test_no_read_runs_the_signature_program(hostile: tuple[Path, Path], command: list[str]) -> None:
     repo, marker = hostile
     result = CliRunner().invoke(app, [*command, "--repo", str(repo)])
