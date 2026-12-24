@@ -548,3 +548,51 @@ class TestTheSuggestedRevisionIsTheTag:
 
         assert brief.exit_code == ExitCode.SUCCESS, (line, brief.stderr)
         assert json.loads(brief.stdout)["point"]["commit"] == tagged, line
+
+
+class TestDeletedAndRenamedPaths:
+    """The text listed staged, modified and untracked paths, and left out the rest."""
+
+    def _changed(self, repo: Path) -> None:
+        for name in ("b.txt", "c.txt"):
+            _commit(repo, name, f"{name}\n")
+        _git(repo, "mv", "b.txt", "moved.txt")
+        (repo / "c.txt").unlink()
+
+    @pytest.mark.parametrize(
+        ("output_format", "deleted", "renamed"),
+        [
+            ("text", "  Deleted: c.txt.", "  Renamed: moved.txt."),
+            ("markdown", "  - Deleted: `c.txt`", "  - Renamed: `moved.txt`"),
+        ],
+    )
+    def test_deleted_and_renamed_paths_are_listed(
+        self, repo: Path, output_format: str, deleted: str, renamed: str
+    ) -> None:
+        self._changed(repo)
+        result = CliRunner().invoke(app, ["state", "--repo", str(repo), "--format", output_format])
+
+        assert result.exit_code == ExitCode.SUCCESS, result.stderr
+        lines = result.stdout.splitlines()
+        assert deleted in lines
+        assert renamed in lines
+
+    def test_counts_that_share_a_path_say_how_many_paths_there_are(self, repo: Path) -> None:
+        """A staged rename is staged and renamed: two counts, one path."""
+        self._changed(repo)
+
+        tree = next(line for line in _text(repo).splitlines() if line.startswith("Working tree:"))
+
+        assert tree == (
+            "Working tree: 1 staged, 1 deleted, 1 renamed; 2 paths, as a path can be in more "
+            "than one."
+        )
+
+    def test_counts_that_share_no_path_add_up_without_a_word(self, repo: Path) -> None:
+        _commit(repo, "c.txt", "c\n")
+        (repo / "c.txt").unlink()
+        (repo / "new.txt").write_text("n\n", encoding="utf-8")
+
+        tree = next(line for line in _text(repo).splitlines() if line.startswith("Working tree:"))
+
+        assert tree == "Working tree: 1 deleted, 1 untracked."

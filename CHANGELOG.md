@@ -54,6 +54,9 @@ before 0.8.0 predate the convention and are left as they were released.
 
 ### Fixed
 
+- `state` text and Markdown listed staged, modified and untracked paths but not deleted or renamed
+  ones, which the JSON lists. They are listed now. A staged rename or deletion is also staged, so
+  the counts can add up to more than the paths changed; the text then says how many paths there are.
 - A tab in a path or name was printed raw in text output, where it reads as spaces: `state` showed
   `b<tab>c.txt` as `b       c.txt`, as did `changed-with` and the summary's excluded paths. Text and
   Markdown now write it `\t`, stderr `\x09`, and the report's text and the CSV `\u0009`, as other

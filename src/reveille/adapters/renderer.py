@@ -2642,7 +2642,7 @@ def _state_lines(
 
 
 def _working_tree_lines(state: RepositoryState, limit: int) -> list[str]:
-    """Say what is staged, modified and untracked, or that the tree is clean."""
+    """Say what is staged, modified, deleted, renamed and untracked, or that the tree is clean."""
     if state.bare:
         return ["Bare repository: no working tree."]
     if state.working_tree_unread:
@@ -2660,15 +2660,29 @@ def _working_tree_lines(state: RepositoryState, limit: int) -> list[str]:
         (len(state.renamed), "renamed"),
         (len(state.untracked), "untracked"),
     ]
-    lines = ["Working tree: " + ", ".join(f"{n:,} {label}" for n, label in counts if n) + "."]
-    for label, items in (
-        ("Staged", state.staged),
-        ("Modified", state.modified),
-        ("Untracked", state.untracked),
-    ):
+    tree = "Working tree: " + ", ".join(f"{n:,} {label}" for n, label in counts if n)
+    lists = (state.conflicted, state.staged, state.modified, state.deleted, state.renamed)
+    paths = len({path for listed in (*lists, state.untracked) for path in listed})
+    if sum(n for n, _ in counts) > paths:
+        # A staged deletion or rename is staged too, and a path deleted from the index
+        # but kept on disk is untracked as well: the counts do not add up to the paths.
+        tree += f"; {paths:,} path{'' if paths == 1 else 's'}, as a path can be in more than one"
+    lines = [tree + "."]
+    for label, items in _working_tree_lists(state):
         if items:
             lines.append(f"  {label}: {_listed(items, limit)}.")
     return lines
+
+
+def _working_tree_lists(state: RepositoryState) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The path lists text and Markdown give under the working tree, in order."""
+    return (
+        ("Staged", state.staged),
+        ("Modified", state.modified),
+        ("Deleted", state.deleted),
+        ("Renamed", state.renamed),
+        ("Untracked", state.untracked),
+    )
 
 
 def _md(value: str) -> str:
@@ -2812,11 +2826,7 @@ def _state_markdown(state: RepositoryState, name: str, history_replaced: bool, l
         lines.append(f"- **Conflicted:** {_md_listed(state.conflicted, limit)}")
     tree = _working_tree_lines(state, limit)[0].removeprefix("Working tree: ").rstrip(".")
     lines.append(f"- **Working tree:** {tree}")
-    for label, items in (
-        ("Staged", state.staged),
-        ("Modified", state.modified),
-        ("Untracked", state.untracked),
-    ):
+    for label, items in _working_tree_lists(state):
         if items and not (state.bare or state.working_tree_unread):
             lines.append(f"  - {label}: {_md_listed(items, limit)}")
     lines.append(f"- **Stashes:** {state.stashes:,}")

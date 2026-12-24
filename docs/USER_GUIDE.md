@@ -360,7 +360,8 @@ reveille state --format json --limit 20
 Where the repository stands now, in one bounded answer: the branch or detached commit; its
 upstream and how far ahead or behind, as of the last fetch (Reveille never fetches); a merge,
 rebase, `git am`, cherry-pick, revert or bisect stopped part-way; conflicted paths; what is
-staged, modified, deleted, renamed and untracked, with lists bounded by `--limit` (default 10);
+staged, modified, deleted, renamed and untracked, with lists bounded by `--limit` (default 10;
+a path can be in more than one, such as a staged rename, and the text then gives the number of paths);
 stashes; worktrees (in JSON, `current` marks the one read; the text lists the others); local
 branches as counts (total, merged into the current commit, no commit in 90 days before it); and
 the latest tag with the commits since, so the next call can be `reveille brief --from <tag>`.
