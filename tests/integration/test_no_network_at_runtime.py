@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import typer
 from git.exc import GitCommandError
 from typer.testing import CliRunner
 
@@ -82,23 +83,36 @@ def test_the_refusal_fires(no_network: None) -> None:
         socket.create_connection(("127.0.0.1", 9))
 
 
+_EVERY_COMMAND = [
+    ["generate", "-o", "{out}/report.html"],
+    ["generate", "--format", "json", "-o", "{out}/report.json"],
+    ["generate", "--format", "csv", "-o", "{out}/report.csv"],
+    ["summary", "--format", "json"],
+    ["state", "--format", "json"],
+    ["brief", "--format", "json"],
+    ["who-changed", "src", "--format", "json"],
+    ["changed-with", "src/a.py", "--format", "json"],
+    ["repos", "{parent}", "--format", "json"],
+    ["validate"],
+    ["init", "-o", "{out}/reveille.toml"],
+    ["capabilities", "--format", "json"],
+    ["skill"],
+    ["help"],
+]
+
+
+def _registered() -> set[str]:
+    return set(typer.main.get_command(app).commands)
+
+
+def test_every_registered_command_is_run_without_the_network() -> None:
+    """A new command fails here until it is added to the list below."""
+    assert {argv[0] for argv in _EVERY_COMMAND} == _registered()
+
+
 @pytest.mark.parametrize(
     "argv",
-    [
-        ["generate", "-o", "{out}/report.html"],
-        ["generate", "--format", "json", "-o", "{out}/report.json"],
-        ["generate", "--format", "csv", "-o", "{out}/report.csv"],
-        ["summary", "--format", "json"],
-        ["state", "--format", "json"],
-        ["brief", "--format", "json"],
-        ["who-changed", "src", "--format", "json"],
-        ["repos", "{parent}", "--format", "json"],
-        ["validate"],
-        ["init", "-o", "{out}/reveille.toml"],
-        ["capabilities", "--format", "json"],
-        ["skill"],
-        ["help"],
-    ],
+    _EVERY_COMMAND,
     ids=lambda argv: " ".join(argv[:3]),
 )
 def test_a_command_runs_without_the_network(
@@ -204,16 +218,28 @@ def test_reveilles_git_runner_does_not_fetch_a_missing_object(
     assert listener.connections == 0
 
 
+# The commands that open no repository.
+_OPENS_NO_REPOSITORY = {"init", "capabilities", "skill", "help"}
+_READS_A_REPOSITORY = [
+    ["generate", "--format", "json", "-o", "-"],
+    ["summary", "--format", "json"],
+    ["state", "--format", "json"],
+    ["brief", "--format", "json"],
+    ["who-changed", "src/a.py", "--format", "json"],
+    ["changed-with", "src/a.py", "--format", "json"],
+    ["repos", "{parent}", "--format", "json"],
+    ["validate"],
+]
+
+
+def test_every_command_that_opens_a_repository_is_tried_on_a_partial_clone() -> None:
+    """A new command fails here until it is added to one of the two lists."""
+    assert {argv[0] for argv in _READS_A_REPOSITORY} == _registered() - _OPENS_NO_REPOSITORY
+
+
 @pytest.mark.parametrize(
     "argv",
-    [
-        ["generate", "--format", "json", "-o", "-"],
-        ["summary", "--format", "json"],
-        ["state", "--format", "json"],
-        ["brief", "--format", "json"],
-        ["who-changed", "src/a.py", "--format", "json"],
-        ["repos", "{parent}", "--format", "json"],
-    ],
+    _READS_A_REPOSITORY,
     ids=lambda argv: argv[0],
 )
 def test_every_command_refuses_a_partial_clone_and_connects_nowhere(
